@@ -1,0 +1,67 @@
+name: Build
+
+# Push a tag like v1.3.0 to build the Mac and Windows apps and publish them as a GitHub Release,
+# together with Stage-Map.html (the single-file browser version).
+# "Run workflow" on the Actions tab builds them without a release (download from the run's Artifacts).
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install build tools
+        run: python -m pip install -r requirements-build.txt
+      - name: Build, package and smoke-test
+        run: python build.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stagemap-${{ matrix.os }}
+          path: release/*.zip
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: release
+          merge-multiple: true
+      - name: Check the tag matches the app version
+        run: |
+          v=$(jq -r .version version.json)
+          grep -q "APP_VERSION='$v'" index.html || { echo "index.html APP_VERSION does not match version.json ($v)"; exit 1; }
+          [ "v$v" = "$GITHUB_REF_NAME" ] || { echo "tag $GITHUB_REF_NAME does not match version.json ($v)"; exit 1; }
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp index.html release/Stage-Map.html
+          {
+            echo "**Download:** pick the file for your computer under Assets below."
+            echo
+            echo "- **Mac:** StageMap-…-macos-arm64.zip. Unzip it and drag **Stage Map** into Applications."
+            echo "- **Windows:** StageMap-…-windows-x64.zip. Unzip it and run **Stage Map.exe** inside the folder."
+            echo "- **Any browser:** Stage-Map.html. Saves only in that browser."
+            echo
+            echo "### What's new"
+            jq -r '.notes[] | "- " + .' version.json
+          } > notes.md
+          gh release create "$GITHUB_REF_NAME" release/* --repo "$GITHUB_REPOSITORY" \
+            --title "Stage Map ${GITHUB_REF_NAME#v}" --notes-file notes.md --latest

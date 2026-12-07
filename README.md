@@ -2,17 +2,36 @@
 
 A drag-and-drop stage plot editor for church worship teams. Use it to lay out the stage for Sunday services, Christmas, Easter and special events, with figures drawn to scale.
 
-It's a single HTML file. It needs no install, build step or server.
+Stage Map is a desktop app for Mac and Windows. Teams share plots through a synced folder. There's also a single-file browser version.
 
-## Download and run
+## Download
 
-1. Go to the [latest release](https://github.com/connorduckett/stage-map/releases/latest) and download **Stage-Map.html** under Assets.
-   ([Direct download link](https://github.com/connorduckett/stage-map/releases/latest/download/Stage-Map.html). This link always gets the newest version.)
-2. Open it in Chrome, Edge, Safari or Firefox.
+Go to the [latest release](https://github.com/connorduckett/stage-map/releases/latest) and pick the file for your computer under **Assets**:
 
-Plots are saved in the browser you open it in. If you use a different computer or browser, you won't see those plots, and clearing your browser data deletes them. Use plot files to share and back up your plots.
+| Computer | File | Install |
+| --- | --- | --- |
+| Mac (Apple silicon) | `StageMap-…-macos-arm64.zip` | Unzip it and drag **Stage Map** into Applications. |
+| Windows 10 or 11 | `StageMap-…-windows-x64.zip` | Unzip it and run **Stage Map.exe** inside the folder. Keep the folder together. |
+| Any browser | `Stage-Map.html` | Open it in Chrome, Edge, Safari or Firefox. Plots save only in that browser. |
 
-## Share and back up plots
+### First launch
+
+The app isn't signed with an Apple or Microsoft developer certificate, so the first launch takes one extra step:
+
+- **Mac:** if macOS says it can't check the app, open **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. Or right-click the app in Finder and choose **Open**. You only do this once.
+- **Windows:** if SmartScreen says "Windows protected your PC", click **More info**, then **Run anyway**.
+
+## Share plots with your team
+
+1. Make a folder that everyone has, for example `Stage Map` in a shared iCloud Drive, Google Drive, Dropbox or OneDrive folder.
+2. In Stage Map, open **Settings → Plot library** and click **Choose shared folder**. Pick that folder.
+3. Everyone else does the same on their computer, choosing the same folder.
+
+Each plot is saved as its own file in the folder, so everyone sees the same plots. Changes show up on other computers as soon as the folder syncs, usually within a few seconds. Figure sizes, the stage size and reference photos are shared too. If two people change the same plot at the same moment, the last save wins.
+
+Plots you made before choosing a shared folder are copied into it. Nothing already in the folder is overwritten.
+
+## Send and back up plot files
 
 - **Send one plot:** open the plot, go to the **Plot** tab and click **Save plot file**. This saves a `.stageplot.json` file you can email or text.
 - **Open a plot someone sent you:** click **Open plot file** in the Plots list and pick the file. It's added as a new plot, so nothing you already have gets overwritten.
@@ -33,7 +52,8 @@ Custom figures go with the plot, along with any sizes you've marked as measured.
   - **Staging:** risers, chairs, tables, a communion table, Christmas trees, flowers, text notes
 - **Real sizes over time.** Every size starts as an estimate. Enter the measured width and depth (`5'1"`, `61"` and `5.1` all work), tick **Measured**, and every plot updates. You can also add your own figures.
 - **Editing.** Drag, rotate, label ("Jordan · Vox 2"), add notes, lock, duplicate, line figures up, and undo or redo. Positions snap to a 6″ grid.
-- **Stage size.** Set your stage's width, depth and curved front edge in the **Stage** tab.
+- **Reference photos.** Add stage photos or orchestra seating charts to a plot, and lay one under the stage as a tracing layer (desktop app and online version).
+- **Stage size.** Set your stage's width, depth and curved front edge in **Settings**.
 - **Export.** Save a PNG of the plot for printing, or copy a list of everything on the plot for the crew.
 
 ## Shortcuts
@@ -49,23 +69,45 @@ Custom figures go with the plot, along with any sizes you've marked as measured.
 
 ## Updates
 
-Open **Settings → App updates** to see your version and click **Check for updates**. The app also checks each time it opens (you can turn this off). When a new version is out, an **Update** button appears at the top. It walks you through backing up your plots and downloading the new file.
+Open **Settings → App updates** to see your version and click **Check for updates**. The app also checks each time it opens (you can turn this off). When a new version is out, an **Update** button appears at the top.
 
-If your plots don't show up after you open the new file, click **Open plot file** and pick the backup.
+- **Desktop app:** the button opens the release page. Download the new zip, quit Stage Map and replace the old app. Your plots stay in their folder.
+- **Browser version:** back up your plots, download the new file and open it. If your plots don't show up, click **Open plot file** and pick the backup.
 
-### Publishing an update (maintainers)
+## For maintainers
 
-1. Change `APP_VERSION` in `index.html`, e.g. `1.2.0` → `1.3.0`.
+### Run from source
+
+```bash
+python3 -m pip install -r requirements.txt
+python3 run.py
+```
+
+### Build the app
+
+```bash
+python3 -m pip install -r requirements-build.txt
+python3 build.py
+```
+
+The zip goes to `release/`. The build runs the packaged app's self-test before finishing.
+
+### Publish an update
+
+1. Change `APP_VERSION` in `index.html`, e.g. `1.3.0` → `1.4.0`.
 2. Set the same version in `version.json`, with today's date and a few short notes.
-3. Commit and push to `main`. Anyone with an older copy is offered the update the next time they open the app.
-4. Create a release with the app attached as `Stage-Map.html`:
+3. Commit, push to `main`, then tag and push the tag:
    ```bash
-   cp index.html /tmp/Stage-Map.html && gh release create v1.3.0 /tmp/Stage-Map.html --title "Stage Map 1.3.0" --notes "What changed"
+   git tag v1.4.0 && git push origin v1.4.0
    ```
 
-## Shared version
+GitHub Actions builds the Mac and Windows apps, checks that the tag and both version numbers match, and publishes the release with the two zips and `Stage-Map.html`. The release notes come from `version.json`. Anyone with an older copy is offered the update the next time they open the app.
 
-When the app is hosted as a Claude artifact, plots, figure sizes and the stage size are saved centrally. Everyone with access sees the same plots, and you can upload stage photos and seating charts to trace over. The downloaded file has none of these: it saves only in your own browser, and photo uploads are turned off.
+The icon is drawn by `tools/make_icon.py` (needs Pillow).
+
+## Online version
+
+Stage Map can also run as a hosted Claude artifact. There, plots are saved centrally and everyone with access sees them live.
 
 ## License
 

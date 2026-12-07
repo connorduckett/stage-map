@@ -155,7 +155,7 @@ body.ro .edit-only{display:none!important}
           <h2>Start a stage plot</h2>
           <p class="hint" style="margin:0">Pick a starting layout. Everything can be moved, relabelled or removed afterwards, and both of you see the same plots.</p>
           <div class="tpls" id="tpls"></div>
-          <p class="hint edit-only" style="margin:12px 0 0">Someone sent you a plot? <label style="color:var(--ink);text-decoration:underline;cursor:pointer">Open plot file<input type="file" class="openFile" accept=".json,application/json" multiple hidden></label></p>
+          <p class="hint edit-only" style="margin:12px 0 0"><span id="deskHint" hidden>Planning with your team? Choose a shared folder in <b>Settings</b> so you all see the same plots.<br></span>Someone sent you a plot? <label style="color:var(--ink);text-decoration:underline;cursor:pointer">Open plot file<input type="file" class="openFile" accept=".json,application/json" multiple hidden></label></p>
         </div>
       </div>
     </div>
@@ -199,6 +199,7 @@ body.ro .edit-only{display:none!important}
       </div>
     </div>
     <div class="tabp pad" id="pStage" hidden>
+      <div id="libBox" hidden></div>
       <h3 class="h3">Stage size</h3>
       <p class="hint" style="margin-top:0">The stage outline used by every plot. Measure the real stage and enter it here.</p>
       <div class="row"><div class="field"><label for="sW">Width</label><input class="inp" id="sW"></div><div class="field"><label for="sD">Depth</label><input class="inp" id="sD"></div></div>
@@ -290,6 +291,7 @@ const BUILT=Object.fromEntries(F.map(f=>[f.id,f]));
 /* ---------- state ---------- */
 const S={plots:{},figs:{},stage:{w:48,d:24,apron:6,name:'',sample:true},cur:null,sel:new Set(),view:null,snap:true,names:true,tab:'add',filter:'all',q:'',pq:''};
 let db=null,user=null,assets=null,downloads=null,me=null,canWrite=true,mode='local';
+const DESK=location.hash==='#desktop'||new URLSearchParams(location.search).has('desktop');let api=null,lib=null;const photoCache={},photoLoading=new Set();
 let hist=[],redo=[],lastEdit=0,dragging=false,saveTimer=null;
 
 const fig=id=>{const b=BUILT[id],o=S.figs[id];if(b)return o?{...b,w:o.w??b.w,d:o.d??b.d,measured:!!o.measured}:b;if(o&&o.custom)return{id,name:o.name,cat:o.cat||'stage',w:o.w,d:o.d,kind:o.shape==='round'?'round':o.shape==='person'?'person':'rect',short:o.name,custom:1,measured:!!o.measured};return{id,name:'Missing figure',cat:'stage',w:2,d:2,kind:'rect',short:'?'}};
@@ -307,13 +309,16 @@ const Q={};const DEL={};
 const setStatus=t=>{$('#status').textContent=t};
 const pending=()=>Object.values(Q).some(q=>q.busy||q.next);
 function write(path,data){
-  if(mode!=='db'){saveLocal();setStatus('Saved on this device');return}
+  if(mode==='local'){saveLocal();setStatus('Saved on this device');return}
   const q=Q[path]||(Q[path]={busy:false,next:null});q.next=data;if(!q.busy)pump(path,q);
 }
+async function backend(path,d){
+  if(mode==='db')return d===DEL?db.doc(path).delete():db.doc(path).set(d);
+  const[k,id]=path.split('/');if(k==='settings')return api.save_stage(d);return d===DEL?api.delete_doc(k,id):api.save_doc(k,id,d)}
 async function pump(path,q){
   q.busy=true;setStatus('Saving…');
   while(q.next){const d=q.next;q.next=null;
-    try{d===DEL?await db.doc(path).delete():await db.doc(path).set(d)}
+    try{await backend(path,d)}
     catch(e){if(e&&e.code==='unavailable'){await new Promise(r=>setTimeout(r,800+Math.random()*800));if(!q.next)q.next=d;continue}
       if(e&&e.code==='invalid_argument'&&!S._ro){toast('You have view-only access, so changes aren’t saved.');setRO(true)}
       else if(e&&e.code==='quota_exceeded')toast('Storage is full. Delete old plots or photos.');
@@ -321,7 +326,7 @@ async function pump(path,q){
   q.busy=false;if(!pending())setStatus('All changes saved');
 }
 const savePlot=()=>{const p=plot();if(!p)return;p.updatedAt=Date.now();p.updatedBy=me||null;lastEdit=Date.now();setStatus('Unsaved…');clearTimeout(saveTimer);
-  const id=S.cur;saveTimer=setTimeout(()=>write('plots/'+id,clone(S.plots[id])),mode==='db'?600:150);renderList()};
+  const id=S.cur;saveTimer=setTimeout(()=>write('plots/'+id,clone(S.plots[id])),mode==='local'?150:600);renderList()};
 
 /* ---------- history ---------- */
 const snapshot=()=>JSON.stringify({items:plot().items,under:plot().under||null});
@@ -381,7 +386,7 @@ function stageMarkup(P,opt={}){
   const edge=`M0,0 H${W} V${D} Q${W/2},${D+2*A} 0,${D} Z`;
   o+=`<defs><clipPath id="clipF"><path d="${edge}"/></clipPath></defs>`;
   o+=`<path d="${edge}" fill="${P.floor}"/>`;
-  if(p&&p.under&&p.under.show!==false){const u=p.under;o+=`<image href="${esc(opt.underHref||('/_blob/'+u.id))}" x="${u.x}" y="${u.y}" width="${u.w}" height="${u.w*(u.ar||.75)}" opacity="${u.op??.5}" preserveAspectRatio="none"/>`}
+  const uh=p&&p.under&&p.under.show!==false?(opt.underHref||blobSrc(p.under.id)):'';if(uh){const u=p.under;o+=`<image href="${esc(uh)}" x="${u.x}" y="${u.y}" width="${u.w}" height="${u.w*(u.ar||.75)}" opacity="${u.op??.5}" preserveAspectRatio="none"/>`}
   let g='';for(let i=1;i<W;i++)g+=`<line x1="${i}" y1="0" x2="${i}" y2="${D+A}" stroke="${i%4?P.grid:P.grid2}" stroke-width="${i%4?.03:.05}"/>`;
   for(let j=1;j<D+A;j++)g+=`<line x1="0" y1="${j}" x2="${W}" y2="${j}" stroke="${j%4?P.grid:P.grid2}" stroke-width="${j%4?.03:.05}"/>`;
   o+=`<g clip-path="url(#clipF)">${g}<line x1="${W/2}" y1="0" x2="${W/2}" y2="${D+A}" stroke="${P.muted}" stroke-width=".05" stroke-dasharray=".5 .35"/></g>`;
@@ -519,7 +524,7 @@ function renderPlotTab(){
   $('#pPlot').querySelectorAll('textarea,button').forEach(b=>b.disabled=false);
   if(document.activeElement!==$('#pNotes'))$('#pNotes').value=p.notes||'';$('#pNotes').disabled=!canWrite;
   const refs=p.refs||[];
-  $('#refs').innerHTML=refs.map((r,i)=>`<div class="ref">${r.pdf?`<a href="/_blob/${esc(r.id)}" style="display:grid;place-items:center;height:90px;font-weight:600">PDF · open</a>`:`<img src="/_blob/${esc(r.id)}" alt="${esc(r.name)}" data-i="${i}">`}<div><span>${esc(r.name)}</span>${!r.pdf&&canWrite?`<button data-u="${i}">${p.under&&p.under.id===r.id?'Untrace':'Trace'}</button>`:''}${canWrite?`<button data-x="${i}" aria-label="Remove">✕</button>`:''}</div></div>`).join('');
+  $('#refs').innerHTML=refs.map((r,i)=>`<div class="ref">${r.pdf?(mode==='desk'?`<button data-o="${i}" style="display:grid;place-items:center;height:90px;width:100%;font-weight:600;font-size:14px;color:var(--ink)">PDF · open</button>`:`<a href="/_blob/${esc(r.id)}" style="display:grid;place-items:center;height:90px;font-weight:600">PDF · open</a>`):`<img src="${esc(blobSrc(r.id))}" alt="${esc(r.name)}" data-i="${i}">`}<div><span>${esc(r.name)}</span>${!r.pdf&&canWrite?`<button data-u="${i}">${p.under&&p.under.id===r.id?'Untrace':'Trace'}</button>`:''}${canWrite?`<button data-x="${i}" aria-label="Remove">✕</button>`:''}</div></div>`).join('');
   $('#upLbl').hidden=!assets||!canWrite;$('#refHint').textContent=assets||!canWrite?'Add stage photos or orchestra seating charts. Use one as a tracing layer under the stage to copy a layout exactly.':mode==='db'?'Photo uploads need Editor access to this page.':'Photo uploads only work in the shared online version.';
   const u=p.under;$('#underCtl').innerHTML=u&&canWrite?`<div style="margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:6px"><b class="cond" style="font-size:16px">Tracing layer</b>
    ${[['op','Opacity',0,1,.05],['w','Width (ft)',4,120,.5],['x','Left / right',-40,S.stage.w,.5],['y','Up / down',-40,S.stage.d+S.stage.apron,.5]].map(([k,n,a,b,s])=>`<div class="field" style="margin:6px 0 0"><label for="u_${k}">${n}</label><input type="range" id="u_${k}" data-k="${k}" min="${a}" max="${b}" step="${s}" value="${u[k]}"></div>`).join('')}</div>`:'';
@@ -529,7 +534,8 @@ function renderPlotTab(){
 $('#pNotes').onchange=e=>{plot().notes=e.target.value;savePlot()};
 $('#refs').addEventListener('click',e=>{const p=plot(),t=e.target;
   if(t.dataset.i!==undefined){const m=document.createElement('div');m.className='modal lightbox';m.innerHTML=`<div class="box"><img src="${esc(t.src)}" alt=""></div>`;m.onclick=()=>m.remove();document.body.append(m);return}
-  if(t.dataset.u!==undefined){const r=p.refs[+t.dataset.u];if(p.under&&p.under.id===r.id){change(()=>p.under=null)}else{const img=new Image();img.onload=()=>{change(()=>p.under={id:r.id,x:0,y:0,w:S.stage.w,ar:img.naturalHeight/img.naturalWidth,op:.5})};img.src='/_blob/'+r.id}renderPlotTab();return}
+  if(t.dataset.u!==undefined){const r=p.refs[+t.dataset.u];if(p.under&&p.under.id===r.id){change(()=>p.under=null)}else{const img=new Image();img.onload=()=>{change(()=>p.under={id:r.id,x:0,y:0,w:S.stage.w,ar:img.naturalHeight/img.naturalWidth,op:.5})};img.src=blobSrc(r.id)}renderPlotTab();return}
+  if(t.dataset.o!==undefined&&api){api.open_photo(p.refs[+t.dataset.o].id);return}
   if(t.dataset.x!==undefined){const r=p.refs[+t.dataset.x];confirmBox(`Remove “${r.name}” from this plot?`,'Remove',()=>{p.refs.splice(+t.dataset.x,1);if(p.under&&p.under.id===r.id)p.under=null;savePlot();draw();renderPlotTab()})}});
 $('#underCtl').addEventListener('input',e=>{const k=e.target.dataset.k;if(k){plot().under[k]=+e.target.value;draw()}});
 $('#underCtl').addEventListener('change',()=>savePlot());
@@ -537,9 +543,9 @@ $('#upFile').onchange=async e=>{const files=[...e.target.files];e.target.value='
   for(const f of files){setStatus('Uploading '+f.name+'…');try{const a=await assets.upload(f);const p=plot();p.refs=p.refs||[];p.refs.push({id:a.id,name:f.name.slice(0,80),pdf:/pdf/.test(a.contentType||f.type)});savePlot();renderPlotTab()}catch(err){toast('Upload failed: '+(err&&err.message||'unknown'))}}
   setStatus('All changes saved')};
 $('#copyList').onclick=async()=>{const p=plot();if(!p)return;const lines=[`${p.name} — ${EVENTS[p.event]?.[0]||''} ${p.date||''}`,...p.items.map(i=>{const f=fig(i.f);return `• ${f.name}${i.label?' — '+i.label:''}${i.note?' ('+i.note+')':''}`}),p.notes?'\nNotes: '+p.notes:''];
-  try{await navigator.clipboard.writeText(lines.join('\n'));toast('List copied')}catch(e){toast('Copy isn’t allowed here')}};
+  toast(await copyText(lines.join('\n'))?'List copied':'Copy isn’t allowed here')};
 
-function renderStageTab(){const s=S.stage;for(const[k,v]of[['sW',s.w],['sD',s.d],['sA',s.apron]])if(document.activeElement!==$('#'+k))$('#'+k).value=fmt(v);if(document.activeElement!==$('#sN'))$('#sN').value=s.name||'';
+function renderStageTab(){renderLib();const s=S.stage;for(const[k,v]of[['sW',s.w],['sD',s.d],['sA',s.apron]])if(document.activeElement!==$('#'+k))$('#'+k).value=fmt(v);if(document.activeElement!==$('#sN'))$('#sN').value=s.name||'';
   ['sW','sD','sA','sN'].forEach(k=>$('#'+k).disabled=!canWrite);
   $('#sNote').innerHTML=s.sample?'<span class="est">This is a placeholder size (48′ × 24′). Replace it with your measured stage.</span>':'<span class="ok">Measured stage size.</span>'}
 $('#sSave').onclick=()=>{const w=parseLen($('#sW').value),d=parseLen($('#sD').value),a=parseLen($('#sA').value||'0');if(!(w>4&&d>4&&a>=0)){toast('Enter width, depth and apron like 48\' or 40\'6"');return}
@@ -565,7 +571,7 @@ function renderHead(){const p=plot();['#pName','#pEvent','#pDate'].forEach(s=>{$
 $('#pName').onchange=e=>{plot().name=e.target.value.trim()||'Untitled plot';savePlot()};
 $('#pEvent').onchange=e=>{plot().event=e.target.value;savePlot()};
 $('#pDate').onchange=e=>{plot().date=e.target.value;savePlot()};
-function open(id){if(document.activeElement===$('#pName'))$('#pName').blur();S.cur=id;S.sel.clear();hist=[];redo=[];updUndo();try{localStorage.setItem(LK+'.cur',id||'')}catch(e){}renderHead();renderList();fit();draw();renderSide()}
+function open(id){if(document.activeElement===$('#pName'))$('#pName').blur();S.cur=id;S.sel.clear();hist=[];redo=[];updUndo();try{localStorage.setItem(LK+'.cur',id||'')}catch(e){}if(api)api.set_pref('cur',id||'').catch(()=>{});renderHead();renderList();fit();draw();renderSide()}
 
 /* ---------- templates ---------- */
 const T={
@@ -584,7 +590,7 @@ $('#delPlot').onclick=()=>{const p=plot();if(!p)return;confirmBox(`Delete “${p
 
 /* ---------- export ---------- */
 $('#export').onclick=async()=>{const p=plot();if(!p)return;setStatus('Rendering…');
-  try{let underHref;if(p.under&&p.under.show!==false){const b=await (await fetch('/_blob/'+p.under.id)).blob();underHref=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(b)})}
+  try{let underHref;if(p.under&&p.under.show!==false){if(mode==='desk')underHref=photoCache[p.under.id];else{const b=await (await fetch('/_blob/'+p.under.id)).blob();underHref=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(b)})}}
   const b=bounds(),px=40,head=3.2,W=b.w,H=b.h+head;
   const svgS=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${b.x} ${b.y-head} ${W} ${H}" width="${W*px}" height="${H*px}"><style>text{font-family:"Barlow Condensed","Arial Narrow",Arial,sans-serif}</style><rect x="${b.x}" y="${b.y-head}" width="${W}" height="${H}" fill="#fff"/><text x="${b.x+.8}" y="${b.y-head+1.6}" font-size="1.5" font-weight="700" fill="#16181d">${esc(p.name)}</text><text x="${b.x+.8}" y="${b.y-head+2.7}" font-size=".8" fill="#646a75">${esc((EVENTS[p.event]||EVENTS.other)[0]+' · '+fmtDate(p.date)+' · '+(S.stage.name||'Stage')+' '+fmt(S.stage.w)+' × '+fmt(S.stage.d)+' · grid 1′')}</text>${stageMarkup(PRINT,{exp:1,underHref})}</svg>`;
   const img=new Image();img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svgS);await img.decode();
@@ -624,13 +630,13 @@ document.addEventListener('change',e=>{if(e.target.classList?.contains('openFile
 
 
 /* ---------- app updates ---------- */
-const APP_VERSION='1.2.1',REPO='connorduckett/stage-map',RAW='https://raw.githubusercontent.com/'+REPO+'/main/',REPO_URL='https://github.com/'+REPO;
+const APP_VERSION='1.3.0',REPO='connorduckett/stage-map',RAW='https://raw.githubusercontent.com/'+REPO+'/main/',REPO_URL='https://github.com/'+REPO;
 const ONLINE=!!window.claude?.use;
 const UK='stageplot.updates';
 const newer=(a,b)=>{const x=String(a).split('.').map(n=>parseInt(n)||0),y=String(b).split('.').map(n=>parseInt(n)||0);for(let i=0;i<3;i++)if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);return false};
 const U={latest:null,state:'idle',err:'',got:false,auto:true};
 try{const j=JSON.parse(localStorage.getItem(UK)||'{}');U.auto=j.auto!==false}catch(e){}
-const saveU=()=>{try{localStorage.setItem(UK,JSON.stringify({auto:U.auto}))}catch(e){}};
+const saveU=()=>{try{localStorage.setItem(UK,JSON.stringify({auto:U.auto}))}catch(e){}if(api)api.set_pref('autoUpdate',U.auto).catch(()=>{})};
 async function checkUpdates(manual){
   if(ONLINE)return;U.state='checking';renderUpd();
   try{const r=await fetch(RAW+'version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('GitHub answered '+r.status);
@@ -639,7 +645,7 @@ async function checkUpdates(manual){
     if(manual&&!newer(U.latest.version,APP_VERSION))toast('You have the latest version.')}
   catch(e){U.state='error';U.err=e&&e.message||'';if(manual)toast('Couldn’t check for updates. Are you online?')}
   renderUpd()}
-async function downloadUpdate(){const v=U.latest&&U.latest.version;if(!v)return;U.state='downloading';renderUpd();
+async function downloadUpdate(){const v=U.latest&&U.latest.version;if(!v)return;if(DESK&&api){api.open_url(REPO_URL+'/releases/latest');return}U.state='downloading';renderUpd();
   try{const r=await fetch(RAW+'index.html?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('GitHub answered '+r.status);const t=await r.text();
     if(!t.includes("APP_VERSION='"))throw new Error('The downloaded file doesn’t look like Stage Map');
     await saveFile('Stage-Map-'+v+'.html',new Blob([t],{type:'text/html'}));U.got=true}
@@ -656,8 +662,8 @@ function renderUpd(){
   if(has)h+=`<div class="upd"><b class="cond" style="font-size:18px">Version ${esc(U.latest.version)} is available</b>${U.latest.date?` <span class="hint">· ${esc(fmtDate(U.latest.date))}</span>`:''}
     ${U.latest.notes.length?`<ul>${U.latest.notes.map(n=>`<li>${esc(n)}</li>`).join('')}</ul>`:''}
     <ol class="hint" style="padding-left:18px;margin:6px 0">
-      <li>Back up your plots first.</li><li>Download the new version and open it.</li><li>If your plots don’t appear in the new file, click <b>Open plot file</b> and pick your backup.</li></ol>
-    <div class="row"><button class="btn" id="updBackup">Back up plots</button><button class="btn k" id="updGet" ${U.state==='downloading'?'disabled':''}>${U.state==='downloading'?'Downloading…':'Download update'}</button></div>
+      ${DESK?`<li>Click Download update. The release page opens in your browser.</li><li>Download the ${navigator.platform.startsWith('Win')?'Windows':'Mac'} zip and unzip it.</li><li>Quit Stage Map and replace the old app with the new one${navigator.platform.startsWith('Win')?' folder':' (drag it into Applications)'}. Your plots stay in their folder.</li>`:`<li>Back up your plots first.</li><li>Download the new version and open it.</li><li>If your plots don’t appear in the new file, click <b>Open plot file</b> and pick your backup.</li>`}</ol>
+    <div class="row">${DESK?'':'<button class="btn" id="updBackup">Back up plots</button>'}<button class="btn k" id="updGet" ${U.state==='downloading'?'disabled':''}>${U.state==='downloading'?'Downloading…':'Download update'}</button></div>
     ${U.got?'<p class="hint ok" style="margin-bottom:0">Downloaded. Open the new file from your Downloads folder, then delete the old one.</p>':''}</div>`;
   h+=`<div class="row" style="margin-top:8px"><button class="btn" id="updCheck" ${U.state==='checking'?'disabled':''}>Check for updates</button></div>
     <label class="hint" style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="updAuto" ${U.auto?'checked':''}> Check automatically when the app opens</label>`;
@@ -665,6 +671,53 @@ function renderUpd(){
 $('#updBox').addEventListener('click',e=>{const id=e.target.id;if(id==='updCheck')checkUpdates(true);if(id==='updGet')downloadUpdate();if(id==='updBackup')$('#backup').click()});
 $('#updBox').addEventListener('change',e=>{if(e.target.id==='updAuto'){U.auto=e.target.checked;saveU()}});
 $('#updBtn').onclick=()=>{showTab('stage');setTimeout(()=>$('#updHead').scrollIntoView({behavior:'smooth',block:'start'}),30)};
+
+/* ---------- desktop app (Stage Map for Mac and Windows) ---------- */
+const toB64=d=>new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(String(fr.result).split(',')[1]||'');fr.onerror=()=>rej(fr.error);fr.readAsDataURL(d instanceof Blob?d:new Blob([d]))});
+function blobSrc(id){if(mode!=='desk')return '/_blob/'+id;if(photoCache[id]!==undefined)return photoCache[id];
+  if(api&&!photoLoading.has(id)){photoLoading.add(id);api.photo(id).then(u=>{photoCache[id]=u||''}).catch(()=>{photoCache[id]=''}).finally(()=>{photoLoading.delete(id);draw();if(S.tab==='plot')renderPlotTab()})}return ''}
+async function copyText(t){try{await navigator.clipboard.writeText(t);return true}catch(e){}
+  try{const ta=document.createElement('textarea');ta.value=t;ta.style.cssText='position:fixed;opacity:0';document.body.append(ta);ta.select();const ok=document.execCommand('copy');ta.remove();return ok}catch(e){return false}}
+function applyPlots(list,fresh){
+  const seen=new Set();let curChanged=false,who=null;const q=id=>Q['plots/'+id]?.busy||Q['plots/'+id]?.next;
+  for(const[id,data]of list){seen.add(id);if(q(id))continue;if(id===S.cur){if(dragging||pending()||Date.now()-lastEdit<2500)continue;if(JSON.stringify(S.plots[id])!==JSON.stringify(data)){curChanged=!!S.plots[id];who=data.updatedBy}}
+    if(JSON.stringify(S.plots[id])!==JSON.stringify(data))S.plots[id]=clone(data)}
+  for(const id of Object.keys(S.plots))if(!seen.has(id)&&!q(id)&&!(id===S.cur&&Date.now()-lastEdit<2500))delete S.plots[id];
+  if(S.cur&&!S.plots[S.cur])S.cur=null;
+  return{curChanged,who}}
+let lastFigs='',lastStage='',lastPlots='',polling=false;
+async function deskPoll(){if(polling)return;polling=true;
+  try{const a=await api.load_all();const pj=JSON.stringify(a.plots||{});
+    if(pj!==lastPlots||pending()){lastPlots=pj;const prev=S.cur;const r=applyPlots(Object.entries(a.plots||{}));
+    if(!S.cur&&!prev&&lib?.prefs?.cur&&S.plots[lib.prefs.cur]){S.cur=lib.prefs.cur;lib.prefs.cur=null;open(S.cur)}
+    renderList();renderHead();if(!dragging)draw();if(r.curChanged)toast('This plot was updated from the shared folder');if(S.tab!=='sel'&&S.tab!=='stage')renderSide()}
+    const busyF=Object.keys(Q).some(k=>k.startsWith('figures/')&&(Q[k].busy||Q[k].next));
+    const fj=JSON.stringify(a.figures||{});if(!busyF&&fj!==lastFigs){lastFigs=fj;S.figs=clone(a.figures||{});renderFigs();draw()}
+    const sj=JSON.stringify(a.stage||null);if(a.stage&&!(Q['settings/stage']?.busy)&&sj!==lastStage){lastStage=sj;S.stage={...S.stage,...a.stage};fit();draw();renderStageTab()}
+    if(!pending())setStatus(lib?.shared?'Synced with shared folder':'Saved on this computer')}
+  catch(e){setStatus('Can’t reach the plot folder')}
+  polling=false}
+function renderLib(){const el=$('#libBox');if(!lib){el.hidden=true;return}el.hidden=false;$('#deskHint').hidden=!!lib.shared;
+  el.innerHTML=`<h3 class="h3">Plot library</h3><p class="hint" style="margin-top:0">${lib.shared?'<span class="ok">Shared folder.</span> Everyone who uses this folder sees the same plots. Changes show up as soon as the folder syncs.':'Plots are saved on this computer only. To share them with your team, choose a folder in iCloud Drive, Google Drive, Dropbox or OneDrive that everyone has, and have each person choose the same folder.'}</p>
+   <p style="font-size:13px;overflow-wrap:anywhere;margin:0 0 8px" id="libPath"></p>
+   <div class="row"><button class="btn k" id="libChoose">${lib.shared?'Change folder':'Choose shared folder'}</button><button class="btn" id="libShow">Show folder</button></div>
+   ${lib.shared?'<button class="btn" id="libLocal" style="width:100%;margin-top:8px">Stop sharing (use this computer only)</button>':''}
+   <p class="hint" style="margin-bottom:16px">If two people change the same plot at the same moment, the last save wins.</p>`;
+  $('#libPath').textContent=lib.folder}
+async function switchLib(res){if(!res)return;lib=res.info||res;S.plots={};S.figs={};S.cur=null;lastFigs='';lastStage='';lastPlots='';S.stage={w:48,d:24,apron:6,name:'',sample:true};
+  renderLib();await deskPoll();renderAll();if(res.copied)toast(`Copied ${res.copied} plot${res.copied>1?'s':''} into the shared folder`)}
+$('#libBox').addEventListener('click',async e=>{const id=e.target.id;
+  try{if(id==='libChoose')await switchLib(await api.choose_folder());if(id==='libShow')api.reveal_folder();
+    if(id==='libLocal')confirmBox('Stop using the shared folder? This computer goes back to its own plots. Nothing in the shared folder is deleted.','Stop sharing',async()=>switchLib(await api.use_local()))}
+  catch(err){toast('Couldn’t use that folder: '+(err&&err.message||err))}});
+async function bootDesk(){
+  await new Promise(r=>window.pywebview?.api?r():window.addEventListener('pywebviewready',r,{once:true}));
+  api=window.pywebview.api;mode='desk';S.plots={};S.figs={};S.cur=null;S.stage={w:48,d:24,apron:6,name:'',sample:true};
+  assets={upload:async f=>{const id=await api.add_photo(f.name,await toB64(f));return{id,contentType:/\.pdf$/i.test(id)?'application/pdf':(f.type||'image/*')}}};
+  downloads={save:async({filename,data})=>{const path=await api.save_file(filename,await toB64(data));if(!path)throw{code:'declined'};return{status:'saved'}}};
+  lib=await api.info();renderLib();await deskPoll();renderAll();
+  U.auto=lib.prefs?.autoUpdate!==false;renderUpd();if(U.auto)checkUpdates(false);
+  setInterval(()=>{if(!document.hidden)deskPoll()},3000);window.addEventListener('focus',()=>deskPoll())}
 
 /* ---------- misc ui ---------- */
 let tt;function toast(t){let el=$('.toast');if(!el){el=document.createElement('div');el.className='toast';el.setAttribute('role','status');document.body.append(el)}el.textContent=t;clearTimeout(tt);tt=setTimeout(()=>el.remove(),3200)}
@@ -674,8 +727,9 @@ function setRO(v){S._ro=v;canWrite=!v;document.body.classList.toggle('ro',v);ren
 function renderAll(){renderList();renderHead();renderFigs();draw();renderSide()}
 
 /* ---------- boot ---------- */
-loadLocal();if(S.cur&&!S.plots[S.cur])S.cur=null;renderAll();updUndo();setStatus('');renderUpd();if(!ONLINE&&U.auto)checkUpdates(false);
+loadLocal();if(S.cur&&!S.plots[S.cur])S.cur=null;renderAll();updUndo();setStatus('');renderUpd();if(!ONLINE&&!DESK&&U.auto)checkUpdates(false);
 (async()=>{
+  if(DESK)return bootDesk();
   if(!window.claude?.use){setStatus('Saved on this device only');return}
   setStatus('Connecting…');
   const to=setTimeout(()=>setStatus('Shared storage not reachable yet'),10000);

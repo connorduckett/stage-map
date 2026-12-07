@@ -1,9 +1,9 @@
 {
-  "version": "1.2.1",
+  "version": "1.3.0",
   "date": "2026-12-07",
   "notes": [
-    "The app is now called Stage Map",
-    "New Settings tab with Check for updates",
-    "Save, open and back up plot files"
+    "Stage Map is now a desktop app for Mac and Windows",
+    "Share plots with your team through a shared folder (iCloud Drive, Google Drive, Dropbox or OneDrive)",
+    "Reference photos and seating charts work in the desktop app"
   ]
 }
