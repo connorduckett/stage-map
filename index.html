@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stage Plot</title>
+<meta name="claude:search" content="A shared stage plot editor for planning worship stage layouts for events like Christmas, Easter and Sunday services. Drag top-down figures such as grand pianos, keyboards, drum kits, musicians, orchestra seats, podiums, risers and monitors onto a scaled stage drawing, label them, and save named plots. Works like a theatre ground plan or a band's stage plot and input diagram, with true-to-size figures, reference photo underlays and PNG export.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work tool for a production team, quiet and exact
+   IDEA a theatre ground plan on drafting paper, figures marked out in spike-tape colours
+   PICTURE the stage itself, drawn to scale, filling the middle of the screen
+   COLOUR white paper, ink #16181d, road-case charcoal bar, spike-tape colours per category
+   TYPE Barlow Condensed (road-case stencil lettering) + Inter
+   LAYOUT laptop: plots | stage | panel; 720px: stage with panel below; phone: title, stage, panel */
+:root{color-scheme:light dark;
+--bg:light-dark(#eef0f2,#0f1113);--paper:light-dark(#ffffff,#181a1e);--ink:light-dark(#16181d,#e8eaee);--muted:light-dark(#646a75,#9aa1ad);
+--line:light-dark(#d9dce1,#2c3036);--floor:light-dark(#fbfbf9,#1d2024);--grid:light-dark(#e6e8ec,#262a30);--grid2:light-dark(#cfd3d9,#343941);
+--bar:#17191d;--barink:#f2f3f5;--acc:#ffd400;--sel:#ff2f7d;--focus:#2f6bff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.cond{font-family:"Barlow Condensed","Arial Narrow",sans-serif}
+.bar{background:var(--bar);color:var(--barink);display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px max(16px,env(safe-area-inset-right,0px)) 8px max(16px,env(safe-area-inset-left,0px));padding-top:max(8px,env(safe-area-inset-top,0px))}
+.brand{font:700 22px/1 "Barlow Condensed",sans-serif;letter-spacing:.01em;display:flex;align-items:center;gap:8px;white-space:nowrap}
+.brand i{width:14px;height:14px;background:var(--acc);display:inline-block;transform:rotate(45deg)}
+.bar input,.bar select{background:#262930;border:1px solid #3a3e47;border-radius:6px;padding:7px 9px;color:var(--barink);font-size:16px;height:38px}
+#pName{font:600 20px "Barlow Condensed",sans-serif;width:min(320px,100%);flex:1 1 200px}
+.bar .grow{flex:1 1 0}
+.bbtn{background:#262930;border:1px solid #3a3e47;color:var(--barink);border-radius:6px;height:38px;padding:0 12px;white-space:nowrap}
+.bbtn:hover{background:#30343c}.bbtn.y{background:var(--acc);color:#111;border-color:var(--acc);font-weight:600}
+.bbtn:disabled{opacity:.4;cursor:default}
+#status{font-size:13px;color:#aab0ba;white-space:nowrap}
+.app{display:grid;grid-template-columns:250px minmax(0,1fr) 300px;height:calc(100% - 54px)}
+.col{background:var(--paper);overflow:auto;border-right:1px solid var(--line)}
+.side{border-right:0;border-left:1px solid var(--line);display:flex;flex-direction:column}
+main{display:flex;flex-direction:column;min-height:0}
+.tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--paper)}
+.tb{height:34px;min-width:34px;padding:0 10px;border:1px solid var(--line);background:var(--paper);border-radius:6px;font-size:14px}
+.tb:hover{border-color:var(--muted)}.tb[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.tools .sp{flex:1}
+.hint{font-size:13px;color:var(--muted)}
+#wrap{position:relative;flex:1;min-height:340px;overflow:hidden;touch-action:none;background:var(--bg)}
+#stage{position:absolute;inset:0;width:100%;height:100%;user-select:none;-webkit-user-select:none}
+#stage .it{cursor:grab}#stage .it.lk{cursor:default}
+#stage text{font-family:"Barlow Condensed","Arial Narrow",sans-serif}
+.h3{font:700 17px "Barlow Condensed",sans-serif;margin:0 0 8px;letter-spacing:.01em}
+.pad{padding:14px 14px}
+.plist{list-style:none;margin:0;padding:0}
+.plist li{border-bottom:1px solid var(--line)}
+.plist button.op{display:block;width:100%;text-align:left;background:none;border:0;padding:10px 14px}
+.plist button.op:hover{background:color-mix(in srgb,var(--ink) 5%,transparent)}
+.plist li.on button.op{background:color-mix(in srgb,var(--acc) 30%,transparent)}
+.pn{font:600 17px/1.15 "Barlow Condensed",sans-serif;display:block}
+.pm{font-size:13px;color:var(--muted);display:flex;gap:8px;align-items:center;margin-top:2px}
+.chip{font-size:12px;padding:1px 7px;border-radius:20px;color:#111;font-weight:600;white-space:nowrap}
+.field{display:flex;flex-direction:column;gap:4px;margin-bottom:10px}
+.field label,.lbl{font-size:13px;color:var(--muted)}
+.inp{border:1px solid var(--line);background:var(--paper);border-radius:6px;padding:7px 9px;font-size:16px;width:100%}
+.inp:focus,.tb:focus-visible,.bbtn:focus-visible,button:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}
+.btn{height:38px;border:1px solid var(--line);background:var(--paper);border-radius:6px;padding:0 12px;white-space:nowrap}
+.btn:hover{border-color:var(--muted)}.btn.k{background:var(--ink);color:var(--paper);border-color:var(--ink)}.btn.r{color:#d12a2a}
+.tabs{display:flex;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;height:44px;white-space:nowrap;padding:0 4px;background:none;border:0;border-bottom:3px solid transparent;font:600 16px "Barlow Condensed",sans-serif}
+.tabs button[aria-selected=true]{border-bottom-color:var(--acc)}
+.tabp{overflow:auto;flex:1}
+#search{margin-bottom:10px}
+.cat{margin:12px 0 6px;display:flex;align-items:center;gap:8px;font:700 15px "Barlow Condensed",sans-serif}
+.cat i{width:18px;height:6px;border-radius:2px}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.fig{border:1px solid var(--line);border-radius:6px;background:var(--paper);padding:6px;display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;font-size:13px;line-height:1.2;min-height:92px;cursor:grab}
+.fig:hover{border-color:var(--muted)}
+.fig svg{width:100%;height:50px}
+.fig small{color:var(--muted);font-size:12px;white-space:nowrap}
+.est{color:#b26b00}.ok{color:#1a8a4a}
+.sizes{width:100%;border-collapse:collapse;font-size:13px}
+.sizes td{padding:4px 3px;border-bottom:1px solid var(--line);vertical-align:middle}
+.sizes input[type=text]{width:58px;padding:4px 5px;font-size:14px;border:1px solid var(--line);border-radius:4px;background:var(--paper)}
+.empty{display:grid;place-items:center;position:absolute;inset:0;padding:20px}
+.ecard{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:22px;max-width:520px;width:100%}
+.ecard h2{font:700 34px/1.05 "Barlow Condensed",sans-serif;margin:0 0 6px}
+.tpls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}
+.tpl{border:1px solid var(--line);border-radius:8px;background:var(--paper);padding:10px;text-align:left}
+.tpl b{font:700 18px "Barlow Condensed",sans-serif;display:block}.tpl span{font-size:13px;color:var(--muted)}
+.tpl:hover{border-color:var(--ink)}
+.refs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.ref{border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--paper);font-size:12px}
+.ref img{display:block;width:100%;height:90px;object-fit:cover;cursor:zoom-in}
+.ref div{padding:4px 6px;display:flex;gap:4px;align-items:center}
+.ref div span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ref button{border:0;background:none;padding:2px 4px;font-size:12px;color:var(--muted)}
+.inv{font-size:14px;margin:0;padding-left:18px}
+.toast{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--bar);color:#fff;padding:9px 14px;border-radius:8px;font-size:14px;z-index:9;max-width:90vw}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:grid;place-items:center;z-index:8;padding:16px}
+.modal .box{background:var(--paper);border-radius:10px;padding:18px;max-width:440px;width:100%}
+.modal img{max-width:100%;max-height:80vh;display:block;margin:auto}
+.lightbox .box{max-width:min(1100px,96vw)}
+details summary{cursor:pointer;font-weight:600;margin:6px 0}
+#plotsBtn{display:none}
+body.present .col,body.present .tools,body.present #pName,body.present .edit-only{display:none!important}
+body.present .app{grid-template-columns:1fr}
+body.ro .edit-only{display:none!important}
+@media(max-width:1100px){.app{grid-template-columns:minmax(0,1fr) 290px}#plots{display:none;position:fixed;z-index:7;left:0;top:0;bottom:0;width:min(300px,86vw);box-shadow:0 0 0 100vmax rgba(0,0,0,.4)}#plots.open{display:block}#plotsBtn{display:inline-block}}
+@media(max-width:760px){html,body{height:auto}.app{grid-template-columns:1fr;height:auto}#wrap{height:62svh;flex:none}.side{border-left:0;border-top:1px solid var(--line)}.tabp{max-height:none}.bar .grow{display:none}.figs{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:420px){.figs{grid-template-columns:repeat(2,minmax(0,1fr))}.tpls{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="bar">
+  <button class="bbtn" id="plotsBtn" aria-label="Show plots">Plots</button>
+  <div class="brand"><i></i>Stage Plot</div>
+  <input id="pName" aria-label="Plot name" placeholder="Plot name" class="edit-only">
+  <select id="pEvent" aria-label="Event type" class="edit-only"></select>
+  <input id="pDate" type="date" aria-label="Event date" class="edit-only">
+  <span class="grow"></span>
+  <span id="status">Loading…</span>
+  <button class="bbtn edit-only" id="undo" title="Undo (⌘Z)">Undo</button>
+  <button class="bbtn edit-only" id="redo" title="Redo (⇧⌘Z)">Redo</button>
+  <button class="bbtn" id="present">Present</button>
+  <button class="bbtn y" id="export">Export PNG</button>
+</header>
+<div class="app">
+  <aside class="col" id="plots">
+    <div class="pad" style="padding-bottom:8px">
+      <div class="row" style="margin-bottom:8px"><h2 class="h3" style="margin:0">Plots</h2><button class="btn k edit-only" id="newPlot" style="flex:none">New plot</button></div>
+      <input class="inp" id="pSearch" placeholder="Search plots" aria-label="Search plots">
+      <select class="inp" id="pFilter" aria-label="Filter by event" style="margin-top:6px"></select>
+    </div>
+    <ul class="plist" id="plist"></ul>
+  </aside>
+  <main>
+    <div class="tools">
+      <button class="tb" id="zOut" aria-label="Zoom out">−</button>
+      <button class="tb" id="zIn" aria-label="Zoom in">+</button>
+      <button class="tb" id="zFit">Fit</button>
+      <button class="tb edit-only" id="snap" aria-pressed="true">Snap 6″</button>
+      <button class="tb" id="names" aria-pressed="true">Names</button>
+      <span class="sp"></span>
+      <span class="hint" id="hint">Drag figures onto the stage. Drag empty space to pan.</span>
+    </div>
+    <div id="wrap">
+      <svg id="stage" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div class="empty" id="empty" hidden>
+        <div class="ecard">
+          <h2>Start a stage plot</h2>
+          <p class="hint" style="margin:0">Pick a starting layout. Everything can be moved, relabelled or removed afterwards, and both of you see the same plots.</p>
+          <div class="tpls" id="tpls"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+  <aside class="col side" id="side">
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tAdd" aria-selected="true">Figures</button>
+      <button role="tab" id="tSel" aria-selected="false">Selected</button>
+      <button role="tab" id="tPlot" aria-selected="false">Plot</button>
+      <button role="tab" id="tStage" aria-selected="false">Stage</button>
+    </div>
+    <div class="tabp pad" id="pAdd">
+      <input class="inp" id="search" placeholder="Find a figure" aria-label="Find a figure">
+      <div id="figList"></div>
+      <details class="edit-only" style="margin-top:14px"><summary>Sizes &amp; custom figures</summary>
+        <p class="hint">Sizes are width × depth as seen from above. Change one here and every plot updates. Tick “Measured” once you’ve put a tape on the real thing.</p>
+        <div style="overflow-x:auto"><table class="sizes" id="sizeTbl"></table></div>
+        <h3 class="h3" style="margin-top:14px">Add a custom figure</h3>
+        <div class="field"><label for="cName">Name</label><input class="inp" id="cName" placeholder="e.g. Communion rail"></div>
+        <div class="row"><div class="field"><label for="cW">Width</label><input class="inp" id="cW" placeholder="4'"></div><div class="field"><label for="cD">Depth</label><input class="inp" id="cD" placeholder="2'6&quot;"></div></div>
+        <div class="row"><div class="field"><label for="cCat">Category</label><select class="inp" id="cCat"></select></div><div class="field"><label for="cShape">Shape</label><select class="inp" id="cShape"><option value="rect">Box</option><option value="round">Round</option><option value="person">Person</option></select></div></div>
+        <button class="btn k" id="cAdd" style="width:100%">Add figure</button>
+      </details>
+    </div>
+    <div class="tabp pad" id="pSel" hidden></div>
+    <div class="tabp pad" id="pPlot" hidden>
+      <div class="field"><label for="pNotes">Notes for the crew</label><textarea class="inp" id="pNotes" rows="4" placeholder="Changeover times, who moves what, cable runs…"></textarea></div>
+      <h3 class="h3">Reference photos &amp; charts</h3>
+      <p class="hint" id="refHint">Add stage photos or orchestra seating charts. Use one as a tracing layer under the stage to copy a layout exactly.</p>
+      <label class="btn edit-only" id="upLbl" style="display:inline-flex;align-items:center;margin-bottom:8px">Add photo or PDF<input type="file" id="upFile" accept="image/*,application/pdf" multiple hidden></label>
+      <div class="refs" id="refs"></div>
+      <div id="underCtl"></div>
+      <h3 class="h3" style="margin-top:16px">What’s on this plot</h3>
+      <ol class="inv" id="inv"></ol>
+      <button class="btn" id="copyList" style="margin-top:8px">Copy list</button>
+      <div class="edit-only" style="margin-top:18px;border-top:1px solid var(--line);padding-top:12px">
+        <div class="row"><button class="btn" id="dupPlot">Duplicate plot</button><button class="btn r" id="delPlot">Delete plot</button></div>
+      </div>
+    </div>
+    <div class="tabp pad" id="pStage" hidden>
+      <p class="hint">The stage outline used by every plot. Measure the real stage and enter it here.</p>
+      <div class="row"><div class="field"><label for="sW">Width</label><input class="inp" id="sW"></div><div class="field"><label for="sD">Depth</label><input class="inp" id="sD"></div></div>
+      <div class="field"><label for="sA">Curved apron (front edge, beyond depth)</label><input class="inp" id="sA"></div>
+      <div class="field"><label for="sN">Stage name</label><input class="inp" id="sN" placeholder="Main sanctuary"></div>
+      <button class="btn k edit-only" id="sSave" style="width:100%">Save stage size</button>
+      <p class="hint" id="sNote" style="margin-top:10px"></p>
+      <h3 class="h3" style="margin-top:16px">Shortcuts</h3>
+      <p class="hint" style="margin:0">Arrows nudge 3″ (Shift: 1′) · R rotates 15° · ⌘D duplicates · Delete removes · Shift-click selects several · ⌘Z undo</p>
+    </div>
+  </aside>
+</div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
+const clone=o=>JSON.parse(JSON.stringify(o));
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+
+/* ---------- units ---------- */
+const fmt=f=>{f=Math.round(f*12)/12;let ft=Math.floor(f+1e-6),inch=Math.round((f-ft)*12);if(inch===12){ft++;inch=0}return inch?`${ft}′${inch}″`:`${ft}′`};
+const parseLen=s=>{s=String(s).trim().replace(/[’′]/g,"'").replace(/[”″]/g,'"');if(!s)return NaN;
+  let m=s.match(/^(\d+(?:\.\d+)?)\s*'\s*(?:(\d+(?:\.\d+)?)\s*"?)?$/);if(m)return +m[1]+(m[2]?+m[2]/12:0);
+  m=s.match(/^(\d+(?:\.\d+)?)\s*"$/);if(m)return +m[1]/12;
+  m=s.match(/^(\d+(?:\.\d+)?)\s*(?:in|inch|inches)$/i);if(m)return +m[1]/12;
+  m=s.match(/^(\d+)\s+(\d+(?:\.\d+)?)$/);if(m)return +m[1]+ +m[2]/12;
+  m=s.match(/^(\d+(?:\.\d+)?)\s*(?:ft|feet)?$/i);if(m)return +m[1];return NaN};
+
+/* ---------- categories & figures ---------- */
+const CATS={keys:['Keys & piano','#7a4fe0'],band:['Band','#1f6feb'],vocals:['Vocals & speaking','#e0457b'],orch:['Orchestra','#159a58'],av:['Audio & video','#e07b00'],stage:['Staging & décor','#0d8b8b']};
+const EVENTS={sunday:['Sunday','#ffd400'],christmas:['Christmas','#ff7a7a'],easter:['Easter','#c9a7ff'],special:['Special event','#7fd4ff'],other:['Other','#c7ccd4']};
+const F=[
+['grand','Yamaha grand piano (C7)','keys',5.1,7.5,'piano',{short:'Grand'}],
+['babygrand','Yamaha baby grand (GC1)','keys',4.9,5.25,'piano',{short:'Baby grand'}],
+['nord88','Nord Stage 88','keys',4.3,1.2,'kbd',{short:'Nord 88'}],
+['nord73','Nord Electro 73','keys',3.6,1.1,'kbd',{short:'Nord 73'}],
+['rig2','Two-tier keys rig','keys',4.5,2.2,'kbd2',{short:'Keys rig'}],
+['organ','Organ','keys',4.6,2.8,'kbd2',{short:'Organ'}],
+['keysp','Keys player (seated)','keys',2,2,'person',{seat:1,short:'Keys'}],
+['drums','Drum kit','band',6,5,'drums',{short:'Drums'}],
+['shield','Drum shield','band',8,6,'shield',{short:'Shield'}],
+['eg','Electric guitar','band',2.5,2,'person',{inst:'gtr',short:'EG'}],
+['ag','Acoustic guitar','band',2.5,2,'person',{inst:'gtr',short:'AG'}],
+['bass','Bass guitar','band',2.8,2,'person',{inst:'bass',short:'Bass'}],
+['perc','Percussion / cajón','band',3.5,3,'perc',{short:'Perc'}],
+['gamp','Guitar amp','band',2,1,'amp',{short:'Amp'}],
+['bamp','Bass cab','band',2,1.6,'amp',{short:'Bass cab'}],
+['board','Pedalboard','band',2.5,1.2,'rect',{short:'Pedals'}],
+['vox','Vocalist','vocals',2,2,'person',{inst:'mic',short:'Vox'}],
+['speaker','Speaker / reader','vocals',2,2,'person',{short:'Speaker'}],
+['podium','Podium / pulpit','vocals',2.5,2,'podium',{short:'Podium'}],
+['acrylic','Acrylic podium','vocals',2,1.6,'podium',{short:'Podium'}],
+['choir','Choir riser (3 step)','vocals',6,4.5,'steps',{short:'Choir riser'}],
+['vn1','Violin I','orch',2.5,3,'seat',{ab:'Vn1'}],['vn2','Violin II','orch',2.5,3,'seat',{ab:'Vn2'}],
+['va','Viola','orch',2.5,3,'seat',{ab:'Va'}],['vc','Cello','orch',3,3.5,'seat',{ab:'Vc',big:1}],
+['db','Double bass','orch',3,4,'seat',{ab:'Db',big:1}],['fl','Flute','orch',2.5,3,'seat',{ab:'Fl'}],
+['ob','Oboe','orch',2.5,3,'seat',{ab:'Ob'}],['cl','Clarinet','orch',2.5,3,'seat',{ab:'Cl'}],
+['bn','Bassoon','orch',2.5,3,'seat',{ab:'Bn'}],['sx','Saxophone','orch',2.5,3,'seat',{ab:'Sx'}],
+['tp','Trumpet','orch',2.5,3,'seat',{ab:'Tp'}],['tb','Trombone','orch',3,3.5,'seat',{ab:'Tb'}],
+['hn','French horn','orch',2.5,3,'seat',{ab:'Hn'}],['tu','Tuba','orch',3,3.5,'seat',{ab:'Tu',big:1}],
+['hp','Harp','orch',3,4,'seat',{ab:'Hp',big:1}],['timp','Timpani (pair)','orch',5.5,3.5,'timp',{short:'Timpani'}],
+['cond','Conductor podium','orch',3,3,'podium',{short:'Conductor'}],
+['wedge','Wedge monitor','av',2,1.6,'wedge',{short:'Wedge'}],
+['mic','Mic stand','av',1.5,1.5,'micstand',{short:'Mic'}],
+['di','DI box','av',.6,.4,'rect',{short:'DI'}],
+['sbox','Stage box / snake','av',1.6,1.1,'rect',{short:'Stage box'}],
+['cam','Camera on tripod','av',3,3,'cam',{short:'Camera'}],
+['spk','Speaker on stand','av',1.6,1.6,'round',{short:'Speaker'}],
+['led','LED wall / screen','av',12,1,'rect',{short:'Screen'}],
+['r48','Riser 4′×8′','stage',8,4,'riser',{short:'Riser'}],
+['r88','Riser 8′×8′','stage',8,8,'riser',{short:'Riser'}],
+['stand','Music stand','stage',1.6,1.2,'mstand',{short:'Stand'}],
+['chair','Chair','stage',1.6,1.6,'chair',{short:'Chair'}],
+['stool','Stool','stage',1.3,1.3,'round',{short:'Stool'}],
+['table','Table (6′)','stage',6,2.5,'rect',{short:'Table'}],
+['comm','Communion table','stage',6,3,'rect',{short:'Communion'}],
+['tree','Christmas tree','stage',6,6,'tree',{short:'Tree'}],
+['cross','Cross','stage',4,1,'rect',{short:'Cross'}],
+['plant','Plant / flowers','stage',2,2,'plant',{short:'Flowers'}],
+['candle','Candle stand','stage',1.5,1.5,'round',{short:'Candles'}],
+['box','Box (any size)','stage',4,4,'rect',{short:'Box'}],
+['note','Text note','stage',4,1,'text',{short:'Note'}]
+].map(([id,name,cat,w,d,kind,o])=>({id,name,cat,w,d,kind,...o}));
+const BUILT=Object.fromEntries(F.map(f=>[f.id,f]));
+
+/* ---------- state ---------- */
+const S={plots:{},figs:{},stage:{w:48,d:24,apron:6,name:'',sample:true},cur:null,sel:new Set(),view:null,snap:true,names:true,tab:'add',filter:'all',q:'',pq:''};
+let db=null,user=null,assets=null,downloads=null,me=null,canWrite=true,mode='local';
+let hist=[],redo=[],lastEdit=0,dragging=false,saveTimer=null;
+
+const fig=id=>{const b=BUILT[id],o=S.figs[id];if(b)return o?{...b,w:o.w??b.w,d:o.d??b.d,measured:!!o.measured}:b;if(o&&o.custom)return{id,name:o.name,cat:o.cat||'stage',w:o.w,d:o.d,kind:o.shape==='round'?'round':o.shape==='person'?'person':'rect',short:o.name,custom:1,measured:!!o.measured};return{id,name:'Missing figure',cat:'stage',w:2,d:2,kind:'rect',short:'?'}};
+const allFigs=()=>[...F.map(f=>fig(f.id)),...Object.entries(S.figs).filter(([,o])=>o.custom).map(([id])=>fig(id))];
+const plot=()=>S.plots[S.cur];
+
+/* ---------- local store ---------- */
+const LK='stageplot.v1';
+const loadLocal=()=>{try{const j=JSON.parse(localStorage.getItem(LK)||'{}');Object.assign(S.plots,j.plots||{});Object.assign(S.figs,j.figs||{});if(j.stage)S.stage=j.stage}catch(e){}};
+const saveLocal=()=>{try{localStorage.setItem(LK,JSON.stringify({plots:S.plots,figs:S.figs,stage:S.stage}))}catch(e){}};
+try{S.cur=localStorage.getItem(LK+'.cur')}catch(e){}
+
+/* ---------- db write queue ---------- */
+const Q={};const DEL={};
+const setStatus=t=>{$('#status').textContent=t};
+const pending=()=>Object.values(Q).some(q=>q.busy||q.next);
+function write(path,data){
+  if(mode!=='db'){saveLocal();setStatus('Saved on this device');return}
+  const q=Q[path]||(Q[path]={busy:false,next:null});q.next=data;if(!q.busy)pump(path,q);
+}
+async function pump(path,q){
+  q.busy=true;setStatus('Saving…');
+  while(q.next){const d=q.next;q.next=null;
+    try{d===DEL?await db.doc(path).delete():await db.doc(path).set(d)}
+    catch(e){if(e&&e.code==='unavailable'){await new Promise(r=>setTimeout(r,800+Math.random()*800));if(!q.next)q.next=d;continue}
+      if(e&&e.code==='invalid_argument'&&!S._ro){toast('You have view-only access, so changes aren’t saved.');setRO(true)}
+      else if(e&&e.code==='quota_exceeded')toast('Storage is full. Delete old plots or photos.');
+      else toast('Couldn’t save: '+(e&&e.message||'unknown error'))}}
+  q.busy=false;if(!pending())setStatus('All changes saved');
+}
+const savePlot=()=>{const p=plot();if(!p)return;p.updatedAt=Date.now();p.updatedBy=me||null;lastEdit=Date.now();setStatus('Unsaved…');clearTimeout(saveTimer);
+  const id=S.cur;saveTimer=setTimeout(()=>write('plots/'+id,clone(S.plots[id])),mode==='db'?600:150);renderList()};
+
+/* ---------- history ---------- */
+const snapshot=()=>JSON.stringify({items:plot().items,under:plot().under||null});
+function commit(before){if(before!==undefined&&before!==snapshot()){hist.push(before);if(hist.length>80)hist.shift();redo=[]}savePlot();updUndo()}
+function change(fn){const b=snapshot();fn();draw();commit(b)}
+function undoRedo(from,to){if(!from.length)return;to.push(snapshot());const s=JSON.parse(from.pop());plot().items=s.items;plot().under=s.under;S.sel.clear();draw();renderSide();savePlot();updUndo()}
+const updUndo=()=>{$('#undo').disabled=!hist.length;$('#redo').disabled=!redo.length};
+
+/* ---------- drawing figures (top view, centred, facing downstage = +y) ---------- */
+function shape(f,P){
+  const w=f.w,d=f.d,c=CATS[f.cat]?.[1]||'#888',x=-w/2,y=-d/2,sw=.07;
+  const A=`stroke="${c}" stroke-width="${sw}" fill="${c}" fill-opacity=".16" stroke-linejoin="round"`;
+  const L=`stroke="${c}" stroke-width="${sw*.8}" fill="none" stroke-linecap="round"`;
+  const L2=`stroke="${c}" stroke-width=".12" fill="none" stroke-linecap="round"`;
+  const W=`stroke="${c}" stroke-width="${sw*.8}" fill="${P.paper}"`;
+  const R=(rx,ry,rw,rh,r=.12,a=A)=>`<rect x="${rx}" y="${ry}" width="${rw}" height="${rh}" rx="${r}" ${a}/>`;
+  const C=(cx,cy,r,a=A)=>`<circle cx="${cx}" cy="${cy}" r="${r}" ${a}/>`;
+  const sx=w/6,sy=d/5;
+  switch(f.kind){
+  case 'piano':{const k=Math.min(.6,d*.09);return `<path d="M${x},${y} H${-x} V${y+d*.3} C${-x},${y+d*.62} ${w*.02},${y+d*.55} ${w*.02},${y+d*.8} C${w*.02},${-y} ${-w*.25},${-y} ${x+w*.18},${-y} Q${x},${-y} ${x},${-y-d*.08} Z" ${A}/>`+R(x+.15,y+.12,w-.3,k,.05,W)+Array.from({length:Math.floor((w-.4)/.25)},(_,i)=>`<line x1="${x+.3+i*.25}" y1="${y+.12}" x2="${x+.3+i*.25}" y2="${y+.12+k*.6}" ${L}/>`).join('')+R(-1.1,y-1.15,2.2,.8,.1)}
+  case 'kbd':return R(x,y,w,d,.1)+R(x+.1,y+.08,w-.2,d*.55,.04,W)+Array.from({length:Math.floor((w-.3)/.22)},(_,i)=>`<line x1="${x+.2+i*.22}" y1="${y+.08}" x2="${x+.2+i*.22}" y2="${y+.08+d*.33}" ${L}/>`).join('');
+  case 'kbd2':return R(x,y,w,d,.1)+R(x+.1,y+.1,w-.2,d*.32,.04,W)+R(x+.1,y+d*.52,w-.2,d*.32,.04,W);
+  case 'person':{const s=Math.min(w,d)/2;let o=`<ellipse cx="0" cy="${-s*.05}" rx="${s*.78}" ry="${s*.38}" ${A}/>`+C(0,-s*.05,s*.34,W)+`<path d="M${-s*.14},${s*.28} L0,${s*.48} L${s*.14},${s*.28}" ${L}/>`;
+    if(f.seat)o=R(-s*.55,-s*.95,s*1.1,s*.45,.08)+o;
+    if(f.inst==='gtr')o+=`<ellipse cx="${-s*.28}" cy="${s*.58}" rx="${s*.34}" ry="${s*.26}" ${A}/><line x1="${-s*.05}" y1="${s*.6}" x2="${s*1.05}" y2="${s*.42}" ${L2}/>`;
+    if(f.inst==='bass')o+=`<ellipse cx="${-s*.3}" cy="${s*.6}" rx="${s*.34}" ry="${s*.26}" ${A}/><line x1="${-s*.05}" y1="${s*.62}" x2="${s*1.3}" y2="${s*.4}" ${L2}/>`;
+    if(f.inst==='mic')o+=C(0,s*.85,s*.13)+`<line x1="0" y1="${s*.85}" x2="0" y2="${s*.5}" ${L}/>`;
+    return o}
+  case 'drums':return R(-.85*sx,-.1*sy,1.7*sx,1.4*sy,.15)+C(1.25*sx,.1*sy,.6*sx)+C(2.15*sx,-.35*sy,.62*sx,W)+C(.55*sx,-.95*sy,.45*sx)+C(-.55*sx,-.95*sy,.5*sx)+C(-1.45*sx,.1*sy,.72*sx)+C(2.05*sx,1.45*sy,.85*sx,W)+C(-2.05*sx,1.1*sy,.92*sx,W)+C(0,-1.95*sy,.5*sx);
+  case 'shield':return `<path d="M${x},${y} V${-y*.4} L${x+w*.25},${-y} H${-x-w*.25} L${-x},${-y*.4} V${y}" stroke="${c}" stroke-width=".18" fill="${c}" fill-opacity=".06" stroke-linejoin="round"/>`;
+  case 'perc':return R(-w*.12,-d*.12,w*.3,d*.3,.06)+C(-w*.3,-d*.1,Math.min(w,d)*.17)+C(-w*.28,d*.26,Math.min(w,d)*.15)+C(w*.28,d*.24,Math.min(w,d)*.13,W)+C(0,-d*.38,Math.min(w,d)*.12);
+  case 'amp':return R(x,y,w,d,.08)+Array.from({length:4},(_,i)=>`<line x1="${x+.2}" y1="${y+d*(.3+i*.15)}" x2="${-x-.2}" y2="${y+d*(.3+i*.15)}" ${L}/>`).join('');
+  case 'wedge':return `<path d="M${x},${-y} L${x+w*.12},${y} H${-x-w*.12} L${-x},${-y} Z" ${A}/>`+`<path d="M${x+w*.2},${y+d*.2} H${-x-w*.2}" ${L}/><path d="M${x+w*.17},${y+d*.4} H${-x-w*.17}" ${L}/>`;
+  case 'podium':return `<path d="M${x+w*.12},${y} H${-x-w*.12} L${-x},${-y} H${x} Z" ${A}/>`+`<line x1="${x+w*.18}" y1="${y+d*.35}" x2="${-x-w*.18}" y2="${y+d*.35}" ${L}/>`;
+  case 'steps':return [0,1,2].map(i=>R(x,y+i*d/3,w,d/3,.04,i===0?A:`stroke="${c}" stroke-width="${sw}" fill="${c}" fill-opacity="${.08+i*.07}"`)).join('');
+  case 'riser':return R(x,y,w,d,.05,`stroke="${c}" stroke-width=".09" fill="${c}" fill-opacity=".07"`)+`<path d="M${x},${y} L${-x},${-y} M${-x},${y} L${x},${-y}" ${L} stroke-opacity=".45"/>`;
+  case 'seat':{const s=f.big?1.25:1;return R(-.7,y+.15,1.4,1.3,.12)+(f.big?`<ellipse cx="0" cy="${y+d*.6}" rx=".55" ry=".75" ${A}/>`:'')+`<line x1="-.7" y1="${-y-.35}" x2=".7" y2="${-y-.35}" stroke="${c}" stroke-width=".14" stroke-linecap="round"/>`+`<text x="0" y="${y+.8}" font-size="${.72*s}" text-anchor="middle" dominant-baseline="central" font-weight="700" fill="${c}">${esc(f.ab||'')}</text>`}
+  case 'timp':return C(-w*.24,0,Math.min(w*.24,d*.45))+C(w*.24,0,Math.min(w*.22,d*.42));
+  case 'cam':return `<path d="M0,${y+d*.15} L${x+w*.12},${-y} M0,${y+d*.15} L${-x-w*.12},${-y} M0,${y+d*.15} L0,${-y}" ${L}/>`+R(-.45,y,.9,1.1,.1);
+  case 'micstand':return C(0,0,w*.32,W)+`<line x1="0" y1="0" x2="${w*.1}" y2="${-y}" ${L2}/>`+C(w*.1,-y,.13);
+  case 'mstand':return R(x,y,w,d*.25,.04)+`<line x1="0" y1="${y+d*.25}" x2="0" y2="${-y}" ${L}/>`;
+  case 'chair':return R(x,y+d*.18,w,d*.82,.15)+R(x,y,w,d*.22,.08);
+  case 'round':return C(0,0,Math.min(w,d)/2);
+  case 'tree':{const r=Math.min(w,d)/2;return C(0,0,r)+Array.from({length:8},(_,i)=>{const a=i*Math.PI/4;return `<line x1="0" y1="0" x2="${(Math.cos(a)*r*.85).toFixed(2)}" y2="${(Math.sin(a)*r*.85).toFixed(2)}" ${L}/>`}).join('')+C(0,0,r*.18,W)}
+  case 'plant':{const r=Math.min(w,d)/2;return C(-r*.35,-r*.2,r*.5)+C(r*.35,-r*.2,r*.5)+C(0,r*.35,r*.5)}
+  case 'text':return '';
+  default:return R(x,y,w,d,.1);
+  }
+}
+const ext=(f,r)=>{const t=r*Math.PI/180;return Math.abs(f.w/2*Math.sin(t))+Math.abs(f.d/2*Math.cos(t))};
+
+/* ---------- stage drawing ---------- */
+const LIVE={paper:'var(--paper)',ink:'var(--ink)',muted:'var(--muted)',floor:'var(--floor)',grid:'var(--grid)',grid2:'var(--grid2)',bg:'var(--bg)',sel:'var(--sel)'};
+const PRINT={paper:'#ffffff',ink:'#16181d',muted:'#646a75',floor:'#fbfbf9',grid:'#e6e8ec',grid2:'#cfd3d9',bg:'#ffffff',sel:'#ff2f7d'};
+function stageMarkup(P,opt={}){
+  const {w:W,d:D,apron:A}=S.stage,p=plot();let o='';
+  const edge=`M0,0 H${W} V${D} Q${W/2},${D+2*A} 0,${D} Z`;
+  o+=`<defs><clipPath id="clipF"><path d="${edge}"/></clipPath></defs>`;
+  o+=`<path d="${edge}" fill="${P.floor}"/>`;
+  if(p&&p.under&&p.under.show!==false){const u=p.under;o+=`<image href="${esc(opt.underHref||('/_blob/'+u.id))}" x="${u.x}" y="${u.y}" width="${u.w}" height="${u.w*(u.ar||.75)}" opacity="${u.op??.5}" preserveAspectRatio="none"/>`}
+  let g='';for(let i=1;i<W;i++)g+=`<line x1="${i}" y1="0" x2="${i}" y2="${D+A}" stroke="${i%4?P.grid:P.grid2}" stroke-width="${i%4?.03:.05}"/>`;
+  for(let j=1;j<D+A;j++)g+=`<line x1="0" y1="${j}" x2="${W}" y2="${j}" stroke="${j%4?P.grid:P.grid2}" stroke-width="${j%4?.03:.05}"/>`;
+  o+=`<g clip-path="url(#clipF)">${g}<line x1="${W/2}" y1="0" x2="${W/2}" y2="${D+A}" stroke="${P.muted}" stroke-width=".05" stroke-dasharray=".5 .35"/></g>`;
+  o+=`<path d="${edge}" fill="none" stroke="${P.ink}" stroke-width=".14"/>`;
+  for(let i=0;i<=W;i+=4)o+=`<line x1="${i}" y1="-.6" x2="${i}" y2="0" stroke="${P.ink}" stroke-width=".06"/><text x="${i}" y="-.95" font-size=".62" text-anchor="middle" fill="${P.muted}">${i}′</text>`;
+  for(let j=0;j<=D;j+=4)o+=`<line x1="-.6" y1="${j}" x2="0" y2="${j}" stroke="${P.ink}" stroke-width=".06"/><text x="-.9" y="${j}" font-size=".62" text-anchor="end" dominant-baseline="central" fill="${P.muted}">${j}′</text>`;
+  o+=`<text x="${W/2}" y="-1.9" font-size=".9" text-anchor="middle" fill="${P.muted}" font-weight="600">Upstage</text>`;
+  o+=`<text x="${W/2}" y="${D+A+1.6}" font-size=".9" text-anchor="middle" fill="${P.muted}" font-weight="600">Downstage · House</text>`;
+  o+=`<text transform="translate(-2.6 ${D/2}) rotate(-90)" font-size=".9" text-anchor="middle" fill="${P.muted}" font-weight="600">Stage right</text>`;
+  o+=`<text transform="translate(${W+2.1} ${D/2}) rotate(90)" font-size=".9" text-anchor="middle" fill="${P.muted}" font-weight="600">Stage left</text>`;
+  if(p)for(const it of p.items){const f=fig(it.f),r=it.r||0,on=!opt.exp&&S.sel.has(it.id);
+    const lab=it.label||(f.kind==='seat'?'':f.short||f.name),showLab=f.kind==='text'||it.label||(S.names&&!['riser','shield'].includes(f.kind));
+    o+=`<g class="it${it.k?' lk':''}" data-id="${esc(it.id)}" transform="translate(${it.x} ${it.y})">`;
+    o+=`<g transform="rotate(${r})">${shape(f,P)}`;
+    o+=`<rect x="${-f.w/2-.15}" y="${-f.d/2-.15}" width="${f.w+.3}" height="${f.d+.3}" fill="transparent" ${on?`stroke="${P.sel}" stroke-width=".08" stroke-dasharray=".3 .2"`:''}/>`;
+    if(on&&S.sel.size===1&&!it.k&&canWrite)o+=`<line x1="0" y1="${-f.d/2-.15}" x2="0" y2="${-f.d/2-1.1}" stroke="${P.sel}" stroke-width=".06"/><circle class="rot" cx="0" cy="${-f.d/2-1.3}" r=".35" fill="${P.paper}" stroke="${P.sel}" stroke-width=".1" style="cursor:alias"/>`;
+    o+='</g>';
+    if(f.kind==='text')o+=`<text x="0" y="0" font-size="${Math.max(.6,f.d*.8)}" text-anchor="middle" dominant-baseline="central" font-weight="700" fill="${P.ink}">${esc(it.label||'Note')}</text>`;
+    else if(showLab&&lab){const hy=ext(f,r);o+=`<text x="0" y="${(hy+.55).toFixed(2)}" font-size=".62" text-anchor="middle" dominant-baseline="central" font-weight="${it.label?700:500}" fill="${it.label?P.ink:P.muted}" stroke="${P.floor}" stroke-width=".18" paint-order="stroke">${esc(lab)}</text>`}
+    o+='</g>'}
+  return o;
+}
+const svg=$('#stage');
+const bounds=()=>{const {w,d,apron}=S.stage;return{x:-4.2,y:-3.2,w:w+8.4,h:d+apron+5.4}};
+function fit(){const b=bounds(),r=svg.getBoundingClientRect(),ar=(r.width||800)/(r.height||500);let w=b.w,h=b.h;if(w/h<ar)w=h*ar;else h=w/ar;S.view={x:b.x-(w-b.w)/2,y:b.y-(h-b.h)/2,w,h};applyView()}
+const applyView=()=>svg.setAttribute('viewBox',`${S.view.x} ${S.view.y} ${S.view.w} ${S.view.h}`);
+function draw(){if(!S.view)fit();svg.innerHTML=plot()?stageMarkup(LIVE):'';$('#empty').hidden=!!plot()}
+const ptr=e=>{const pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;return pt.matrixTransform(svg.getScreenCTM().inverse())};
+const sn=v=>S.snap?Math.round(v*2)/2:Math.round(v*100)/100;
+
+/* ---------- pointer interaction ---------- */
+let act=null;
+svg.addEventListener('pointerdown',e=>{
+  if(!plot())return;const g=e.target.closest('.it'),p=ptr(e);svg.setPointerCapture(e.pointerId);
+  if(e.target.classList.contains('rot')&&canWrite){const it=item(g.dataset.id);act={t:'rot',it,before:snapshot()};dragging=true;return}
+  if(g){const id=g.dataset.id;
+    if(e.shiftKey||e.metaKey){S.sel.has(id)?S.sel.delete(id):S.sel.add(id)}else if(!S.sel.has(id)){S.sel.clear();S.sel.add(id)}
+    draw();renderSide();if(S.sel.size&&S.tab!=='sel'&&window.innerWidth>760)showTab('sel');
+    const its=[...S.sel].map(item).filter(i=>i&&!i.k);
+    if(canWrite&&its.length){act={t:'move',p0:p,its,orig:its.map(i=>[i.x,i.y]),before:snapshot(),moved:false};dragging=true}
+    return}
+  if(!e.shiftKey&&S.sel.size){S.sel.clear();draw();renderSide()}
+  act={t:'pan',c0:[e.clientX,e.clientY],v0:{...S.view}};
+});
+svg.addEventListener('pointermove',e=>{if(!act)return;
+  if(act.t==='pan'){const r=svg.getBoundingClientRect(),k=S.view.w/r.width;S.view.x=act.v0.x-(e.clientX-act.c0[0])*k;S.view.y=act.v0.y-(e.clientY-act.c0[1])*k;applyView();return}
+  const p=ptr(e);
+  if(act.t==='move'){const dx=p.x-act.p0.x,dy=p.y-act.p0.y;if(Math.abs(dx)+Math.abs(dy)>.05)act.moved=true;act.its.forEach((it,i)=>{it.x=sn(act.orig[i][0]+dx);it.y=sn(act.orig[i][1]+dy)});draw()}
+  if(act.t==='rot'){let a=Math.atan2(p.y-act.it.y,p.x-act.it.x)*180/Math.PI+90;a=e.shiftKey?Math.round(a):Math.round(a/15)*15;act.it.r=((a%360)+360)%360;draw()}
+});
+const endAct=()=>{if(!act)return;const a=act;act=null;dragging=false;if(a.t==='move'&&a.moved||a.t==='rot'){commit(a.before);renderSide()}};
+svg.addEventListener('pointerup',endAct);svg.addEventListener('pointercancel',endAct);
+svg.addEventListener('wheel',e=>{e.preventDefault();const p=ptr(e),k=Math.exp(e.deltaY*(e.ctrlKey?.01:.0015));zoom(k,p)},{passive:false});
+function zoom(k,p){const v=S.view,nw=Math.min(Math.max(v.w*k,6),300),f=nw/v.w;p=p||{x:v.x+v.w/2,y:v.y+v.h/2};S.view={x:p.x-(p.x-v.x)*f,y:p.y-(p.y-v.y)*f,w:nw,h:v.h*f};applyView()}
+$('#zIn').onclick=()=>zoom(.8);$('#zOut').onclick=()=>zoom(1.25);$('#zFit').onclick=fit;
+$('#snap').onclick=e=>{S.snap=!S.snap;e.target.setAttribute('aria-pressed',S.snap)};
+$('#names').onclick=e=>{S.names=!S.names;e.target.setAttribute('aria-pressed',S.names);draw()};
+const ro=new ResizeObserver(()=>{if(S.view){const r=svg.getBoundingClientRect();if(r.width&&r.height){const cx=S.view.x+S.view.w/2,cy=S.view.y+S.view.h/2,h=S.view.w*r.height/r.width;S.view.h=h;S.view.y=cy-h/2;applyView()}}});ro.observe($('#wrap'));
+
+const item=id=>plot()?.items.find(i=>i.id===id);
+function addFig(id,x,y){if(!plot()||!canWrite)return;const {w,d}=S.stage;const it={id:uid(),f:id,x:sn(x??w/2),y:sn(y??d/2),r:0,label:''};change(()=>{plot().items.push(it);S.sel=new Set([it.id])});renderSide();if(window.innerWidth>760)showTab('sel')}
+$('#wrap').addEventListener('dragover',e=>e.preventDefault());
+$('#wrap').addEventListener('drop',e=>{e.preventDefault();const id=e.dataTransfer.getData('text/fig');if(id){const p=ptr(e);addFig(id,p.x,p.y)}});
+
+/* ---------- keyboard ---------- */
+document.addEventListener('keydown',e=>{
+  if(e.target.closest('input,textarea,select'))return;const m=e.metaKey||e.ctrlKey;
+  if(m&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?undoRedo(redo,hist):undoRedo(hist,redo);return}
+  if(!canWrite||!S.sel.size)return;const its=[...S.sel].map(item).filter(i=>i&&!i.k);
+  if(e.key==='Backspace'||e.key==='Delete'){e.preventDefault();delSel();return}
+  if(m&&e.key.toLowerCase()==='d'){e.preventDefault();dupSel();return}
+  if(e.key==='r'||e.key==='R'){change(()=>its.forEach(i=>i.r=((i.r||0)+(e.shiftKey?-15:15)+360)%360));renderSide();return}
+  const st=e.shiftKey?1:.25,mv={ArrowLeft:[-st,0],ArrowRight:[st,0],ArrowUp:[0,-st],ArrowDown:[0,st]}[e.key];
+  if(mv){e.preventDefault();change(()=>its.forEach(i=>{i.x=+(i.x+mv[0]).toFixed(3);i.y=+(i.y+mv[1]).toFixed(3)}));renderSide()}
+});
+function delSel(){change(()=>{plot().items=plot().items.filter(i=>!S.sel.has(i.id)||i.k)});S.sel.clear();draw();renderSide()}
+function dupSel(){const n=[];change(()=>{for(const id of S.sel){const i=item(id);if(i){const c={...clone(i),id:uid(),x:i.x+1,y:i.y+1,k:false};n.push(c);plot().items.push(c)}}S.sel=new Set(n.map(c=>c.id))});renderSide()}
+
+/* ---------- side panels ---------- */
+const TABS={add:'#tAdd',sel:'#tSel',plot:'#tPlot',stage:'#tStage'},PANES={add:'#pAdd',sel:'#pSel',plot:'#pPlot',stage:'#pStage'};
+function showTab(t){S.tab=t;for(const k in TABS){$(TABS[k]).setAttribute('aria-selected',k===t);$(PANES[k]).hidden=k!==t}renderSide()}
+for(const k in TABS)$(TABS[k]).onclick=()=>showTab(k);
+const icon=f=>{const m=Math.max(f.w,f.d)*.62+.4;return `<svg viewBox="${-m} ${-m*.62} ${2*m} ${1.24*m}" aria-hidden="true">${f.kind==='text'?`<text x="0" y="0" font-size="${m*.5}" text-anchor="middle" dominant-baseline="central" font-family="Barlow Condensed" font-weight="700" fill="currentColor">Aa</text>`:shape(f,LIVE)}</svg>`};
+function renderFigs(){
+  const q=S.q.toLowerCase(),fs=allFigs().filter(f=>!q||f.name.toLowerCase().includes(q));
+  $('#figList').innerHTML=Object.entries(CATS).map(([k,[n,c]])=>{const l=fs.filter(f=>f.cat===k);if(!l.length)return'';
+    return `<div class="cat"><i style="background:${c}"></i>${esc(n)}</div><div class="figs">${l.map(f=>`<button class="fig" draggable="true" data-f="${esc(f.id)}" title="Add ${esc(f.name)}">${icon(f)}<span>${esc(f.name)}</span><small>${fmt(f.w)} × ${fmt(f.d)} <span class="${f.measured?'ok':'est'}">${f.measured?'✓':'est.'}</span></small></button>`).join('')}</div>`}).join('')||'<p class="hint">No figures match.</p>';
+  $('#sizeTbl').innerHTML='<tr><td class="lbl">Figure</td><td class="lbl">W</td><td class="lbl">D</td><td class="lbl">Measured</td><td></td></tr>'+allFigs().map(f=>`<tr data-f="${esc(f.id)}"><td>${esc(f.name)}</td><td><input type="text" data-k="w" value="${fmt(f.w)}" aria-label="${esc(f.name)} width"></td><td><input type="text" data-k="d" value="${fmt(f.d)}" aria-label="${esc(f.name)} depth"></td><td><input type="checkbox" data-k="m" ${f.measured?'checked':''} aria-label="${esc(f.name)} measured"></td><td>${f.custom?`<button class="btn r" data-del style="height:28px;padding:0 6px">✕</button>`:''}</td></tr>`).join('');
+}
+$('#figList').addEventListener('click',e=>{const b=e.target.closest('.fig');if(b)addFig(b.dataset.f)});
+$('#figList').addEventListener('dragstart',e=>{const b=e.target.closest('.fig');if(b)e.dataTransfer.setData('text/fig',b.dataset.f)});
+$('#search').oninput=e=>{S.q=e.target.value;renderFigs()};
+$('#sizeTbl').addEventListener('change',e=>{const tr=e.target.closest('tr[data-f]');if(!tr)return;const id=tr.dataset.f,k=e.target.dataset.k,cur={...(S.figs[id]||{})},f=fig(id);
+  if(k==='m')cur.measured=e.target.checked;else{const v=parseLen(e.target.value);if(!(v>0)){e.target.value=fmt(f[k]);toast('Use a size like 5\'1" or 61"');return}cur[k]=+v.toFixed(3)}
+  S.figs[id]=cur;write('figures/'+id,cur);renderFigs();draw()});
+$('#sizeTbl').addEventListener('click',e=>{if(!e.target.closest('[data-del]'))return;const id=e.target.closest('tr').dataset.f;const used=Object.values(S.plots).some(p=>p.items.some(i=>i.f===id));
+  confirmBox(`Delete the custom figure “${fig(id).name}”?`+(used?' It is used on some plots, where it will show as “Missing figure”.':''),'Delete',()=>{delete S.figs[id];write('figures/'+id,DEL);renderFigs();draw()})});
+$('#cCat').innerHTML=Object.entries(CATS).map(([k,[n]])=>`<option value="${k}">${esc(n)}</option>`).join('');
+$('#cAdd').onclick=()=>{const n=$('#cName').value.trim(),w=parseLen($('#cW').value),d=parseLen($('#cD').value);if(!n||!(w>0)||!(d>0)){toast('Give the figure a name, width and depth.');return}
+  const id='c-'+uid(),o={custom:true,name:n,cat:$('#cCat').value,shape:$('#cShape').value,w:+w.toFixed(3),d:+d.toFixed(3),measured:true};S.figs[id]=o;write('figures/'+id,o);$('#cName').value=$('#cW').value=$('#cD').value='';renderFigs();toast('Added '+n)};
+
+function renderSel(){
+  const el=$('#pSel'),its=[...S.sel].map(item).filter(Boolean);
+  if(!its.length){el.innerHTML='<p class="hint">Click a figure on the stage to label, rotate or lock it. Shift-click to pick several.</p>';return}
+  if(its.length>1){el.innerHTML=`<p><b>${its.length} figures selected</b></p><div class="row edit-only"><button class="btn" data-a="rot">Rotate 15°</button><button class="btn" data-a="dup">Duplicate</button></div><div class="row edit-only" style="margin-top:8px"><button class="btn" data-a="alignx">Align rows</button><button class="btn" data-a="aligny">Align columns</button></div><button class="btn r edit-only" data-a="del" style="width:100%;margin-top:8px">Delete</button>`;return}
+  const it=its[0],f=fig(it.f),ro=!canWrite||it.k;
+  el.innerHTML=`<div class="cat" style="margin-top:0"><i style="background:${CATS[f.cat][1]}"></i>${esc(f.name)}</div>
+  <p class="hint" style="margin-top:0">${fmt(f.w)} × ${fmt(f.d)} ${f.measured?'<span class="ok">measured</span>':'<span class="est">estimated size</span>'}</p>
+  <div class="field"><label for="iLabel">${f.kind==='text'?'Text':'Label (person or position)'}</label><input class="inp" id="iLabel" value="${esc(it.label||'')}" placeholder="${f.kind==='seat'?'e.g. Sarah (principal)':'e.g. Jordan · Vox 2'}" ${ro?'disabled':''}></div>
+  <div class="row"><div class="field"><label for="iX">From stage right</label><input class="inp" id="iX" value="${fmt(it.x)}" ${ro?'disabled':''}></div><div class="field"><label for="iY">From upstage</label><input class="inp" id="iY" value="${fmt(it.y)}" ${ro?'disabled':''}></div></div>
+  <div class="field"><label for="iR">Rotation ${Math.round(it.r||0)}°</label><input type="range" id="iR" min="0" max="345" step="15" value="${it.r||0}" ${ro?'disabled':''}></div>
+  <div class="field"><label for="iNote">Note</label><input class="inp" id="iNote" value="${esc(it.note||'')}" placeholder="e.g. IEM pack 4, needs 2 DIs" ${ro?'disabled':''}></div>
+  <div class="row edit-only"><button class="btn" data-a="dup">Duplicate</button><button class="btn" data-a="lock">${it.k?'Unlock':'Lock'}</button></div>
+  <div class="row edit-only" style="margin-top:8px"><button class="btn" data-a="front">Bring forward</button><button class="btn" data-a="back">Send back</button></div>
+  <button class="btn r edit-only" data-a="del" style="width:100%;margin-top:8px" ${it.k?'disabled':''}>Delete</button>`;
+  const upd=(fn)=>{change(fn)};
+  const t=(id,fn)=>{const i=el.querySelector(id);if(i)i.onchange=fn};
+  t('#iLabel',e=>upd(()=>it.label=e.target.value.trim()));
+  t('#iNote',e=>upd(()=>it.note=e.target.value.trim()));
+  t('#iX',e=>{const v=parseLen(e.target.value);if(v>=0)upd(()=>it.x=v);else e.target.value=fmt(it.x)});
+  t('#iY',e=>{const v=parseLen(e.target.value);if(v>=0)upd(()=>it.y=v);else e.target.value=fmt(it.y)});
+  const r=el.querySelector('#iR');if(r){let b;r.onpointerdown=()=>b=snapshot();r.oninput=e=>{it.r=+e.target.value;el.querySelector('label[for=iR]').textContent=`Rotation ${it.r}°`;draw()};r.onchange=()=>commit(b??snapshot())}
+}
+$('#pSel').addEventListener('click',e=>{const a=e.target.closest('[data-a]')?.dataset.a;if(!a||!canWrite)return;const its=[...S.sel].map(item).filter(i=>i&&!i.k);
+  if(a==='del')return delSel();if(a==='dup')return dupSel();
+  if(a==='lock'){const i=item([...S.sel][0]);change(()=>i.k=!i.k)}
+  if(a==='rot')change(()=>its.forEach(i=>i.r=((i.r||0)+15)%360));
+  if(a==='alignx'){const y=its.reduce((s,i)=>s+i.y,0)/its.length;change(()=>its.forEach(i=>i.y=sn(y)))}
+  if(a==='aligny'){const x=its.reduce((s,i)=>s+i.x,0)/its.length;change(()=>its.forEach(i=>i.x=sn(x)))}
+  if(a==='front'||a==='back'){const i=item([...S.sel][0]);change(()=>{const l=plot().items,ix=l.indexOf(i);l.splice(ix,1);a==='front'?l.push(i):l.unshift(i)})}
+  renderSide()});
+
+function renderPlotTab(){
+  const p=plot();if(!p){$('#pPlot').querySelectorAll('textarea,button').forEach(b=>b.disabled=true);return}
+  $('#pPlot').querySelectorAll('textarea,button').forEach(b=>b.disabled=false);
+  if(document.activeElement!==$('#pNotes'))$('#pNotes').value=p.notes||'';$('#pNotes').disabled=!canWrite;
+  const refs=p.refs||[];
+  $('#refs').innerHTML=refs.map((r,i)=>`<div class="ref">${r.pdf?`<a href="/_blob/${esc(r.id)}" style="display:grid;place-items:center;height:90px;font-weight:600">PDF · open</a>`:`<img src="/_blob/${esc(r.id)}" alt="${esc(r.name)}" data-i="${i}">`}<div><span>${esc(r.name)}</span>${!r.pdf&&canWrite?`<button data-u="${i}">${p.under&&p.under.id===r.id?'Untrace':'Trace'}</button>`:''}${canWrite?`<button data-x="${i}" aria-label="Remove">✕</button>`:''}</div></div>`).join('');
+  $('#upLbl').hidden=!assets||!canWrite;$('#refHint').textContent=assets||!canWrite?'Add stage photos or orchestra seating charts. Use one as a tracing layer under the stage to copy a layout exactly.':mode==='db'?'Photo uploads need Editor access to this page.':'Photo uploads only work in the shared online version.';
+  const u=p.under;$('#underCtl').innerHTML=u&&canWrite?`<div style="margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:6px"><b class="cond" style="font-size:16px">Tracing layer</b>
+   ${[['op','Opacity',0,1,.05],['w','Width (ft)',4,120,.5],['x','Left / right',-40,S.stage.w,.5],['y','Up / down',-40,S.stage.d+S.stage.apron,.5]].map(([k,n,a,b,s])=>`<div class="field" style="margin:6px 0 0"><label for="u_${k}">${n}</label><input type="range" id="u_${k}" data-k="${k}" min="${a}" max="${b}" step="${s}" value="${u[k]}"></div>`).join('')}</div>`:'';
+  const counts={};p.items.forEach(i=>{const f=fig(i.f);(counts[f.name]=counts[f.name]||[]).push(i.label)});
+  $('#inv').innerHTML=Object.entries(counts).sort().map(([n,l])=>`<li>${esc(n)}${l.length>1?` × ${l.length}`:''}${l.some(Boolean)?` <span class="hint">(${esc(l.filter(Boolean).join(', '))})</span>`:''}</li>`).join('')||'<li class="hint">Nothing placed yet.</li>';
+}
+$('#pNotes').onchange=e=>{plot().notes=e.target.value;savePlot()};
+$('#refs').addEventListener('click',e=>{const p=plot(),t=e.target;
+  if(t.dataset.i!==undefined){const m=document.createElement('div');m.className='modal lightbox';m.innerHTML=`<div class="box"><img src="${esc(t.src)}" alt=""></div>`;m.onclick=()=>m.remove();document.body.append(m);return}
+  if(t.dataset.u!==undefined){const r=p.refs[+t.dataset.u];if(p.under&&p.under.id===r.id){change(()=>p.under=null)}else{const img=new Image();img.onload=()=>{change(()=>p.under={id:r.id,x:0,y:0,w:S.stage.w,ar:img.naturalHeight/img.naturalWidth,op:.5})};img.src='/_blob/'+r.id}renderPlotTab();return}
+  if(t.dataset.x!==undefined){const r=p.refs[+t.dataset.x];confirmBox(`Remove “${r.name}” from this plot?`,'Remove',()=>{p.refs.splice(+t.dataset.x,1);if(p.under&&p.under.id===r.id)p.under=null;savePlot();draw();renderPlotTab()})}});
+$('#underCtl').addEventListener('input',e=>{const k=e.target.dataset.k;if(k){plot().under[k]=+e.target.value;draw()}});
+$('#underCtl').addEventListener('change',()=>savePlot());
+$('#upFile').onchange=async e=>{const files=[...e.target.files];e.target.value='';if(!assets)return;
+  for(const f of files){setStatus('Uploading '+f.name+'…');try{const a=await assets.upload(f);const p=plot();p.refs=p.refs||[];p.refs.push({id:a.id,name:f.name.slice(0,80),pdf:/pdf/.test(a.contentType||f.type)});savePlot();renderPlotTab()}catch(err){toast('Upload failed: '+(err&&err.message||'unknown'))}}
+  setStatus('All changes saved')};
+$('#copyList').onclick=async()=>{const p=plot();if(!p)return;const lines=[`${p.name} — ${EVENTS[p.event]?.[0]||''} ${p.date||''}`,...p.items.map(i=>{const f=fig(i.f);return `• ${f.name}${i.label?' — '+i.label:''}${i.note?' ('+i.note+')':''}`}),p.notes?'\nNotes: '+p.notes:''];
+  try{await navigator.clipboard.writeText(lines.join('\n'));toast('List copied')}catch(e){toast('Copy isn’t allowed here')}};
+
+function renderStageTab(){const s=S.stage;for(const[k,v]of[['sW',s.w],['sD',s.d],['sA',s.apron]])if(document.activeElement!==$('#'+k))$('#'+k).value=fmt(v);if(document.activeElement!==$('#sN'))$('#sN').value=s.name||'';
+  ['sW','sD','sA','sN'].forEach(k=>$('#'+k).disabled=!canWrite);
+  $('#sNote').innerHTML=s.sample?'<span class="est">This is a placeholder size (48′ × 24′). Replace it with your measured stage.</span>':'<span class="ok">Measured stage size.</span>'}
+$('#sSave').onclick=()=>{const w=parseLen($('#sW').value),d=parseLen($('#sD').value),a=parseLen($('#sA').value||'0');if(!(w>4&&d>4&&a>=0)){toast('Enter width, depth and apron like 48\' or 40\'6"');return}
+  S.stage={w,d,apron:a,name:$('#sN').value.trim(),sample:false};write('settings/stage',clone(S.stage));fit();draw();renderStageTab();toast('Stage size saved')};
+
+function renderSide(){if(S.tab==='sel')renderSel();if(S.tab==='plot')renderPlotTab();if(S.tab==='stage')renderStageTab();const n=S.sel.size;$('#tSel').textContent=n>1?`Selected ${n}`:'Selected'}
+
+/* ---------- plot list & header ---------- */
+$('#pEvent').innerHTML=Object.entries(EVENTS).map(([k,[n]])=>`<option value="${k}">${n}</option>`).join('');
+$('#pFilter').innerHTML='<option value="all">All events</option>'+Object.entries(EVENTS).map(([k,[n]])=>`<option value="${k}">${n}</option>`).join('');
+const fmtDate=s=>{if(!s)return'No date';const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})};
+function renderList(){
+  const q=S.pq.toLowerCase();const l=Object.entries(S.plots).filter(([,p])=>(S.filter==='all'||p.event===S.filter)&&(!q||(p.name||'').toLowerCase().includes(q))).sort((a,b)=>(b[1].date||'').localeCompare(a[1].date||'')||(b[1].updatedAt||0)-(a[1].updatedAt||0));
+  $('#plist').innerHTML=l.map(([id,p])=>{const e=EVENTS[p.event]||EVENTS.other;return `<li class="${id===S.cur?'on':''}"><button class="op" data-id="${esc(id)}"><span class="pn">${esc(p.name||'Untitled plot')}</span><span class="pm"><span class="chip" style="background:${e[1]}">${e[0]}</span>${esc(fmtDate(p.date))}</span></button></li>`}).join('')||`<li class="pad hint">${Object.keys(S.plots).length?'No plots match.':'No plots yet.'}</li>`;
+}
+$('#plist').addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(b){open(b.dataset.id);$('#plots').classList.remove('open')}});
+$('#pSearch').oninput=e=>{S.pq=e.target.value;renderList()};$('#pFilter').onchange=e=>{S.filter=e.target.value;renderList()};
+$('#plotsBtn').onclick=()=>$('#plots').classList.toggle('open');
+document.addEventListener('pointerdown',e=>{const pl=$('#plots');if(pl.classList.contains('open')&&!pl.contains(e.target)&&e.target!==$('#plotsBtn'))pl.classList.remove('open')});
+function renderHead(){const p=plot();['#pName','#pEvent','#pDate'].forEach(s=>{$(s).disabled=!p||!canWrite});
+  if(p){if(document.activeElement!==$('#pName'))$('#pName').value=p.name||'';$('#pEvent').value=p.event||'other';$('#pDate').value=p.date||''}else $('#pName').value='';
+  $('#export').disabled=!p;$('#present').disabled=!p}
+$('#pName').onchange=e=>{plot().name=e.target.value.trim()||'Untitled plot';savePlot()};
+$('#pEvent').onchange=e=>{plot().event=e.target.value;savePlot()};
+$('#pDate').onchange=e=>{plot().date=e.target.value;savePlot()};
+function open(id){S.cur=id;S.sel.clear();hist=[];redo=[];updUndo();try{localStorage.setItem(LK+'.cur',id||'')}catch(e){}renderHead();renderList();fit();draw();renderSide()}
+
+/* ---------- templates ---------- */
+const T={
+ sunday:['Sunday worship','Full band, three vocals',[['r88',24,5],['drums',24,5.2],['shield',24,5.4],['bass',17,8,0,'Bass'],['bamp',17,5.8],['eg',31,8,0,'EG'],['gamp',31,5.8],['grand',8.5,9,90,'Piano'],['nord88',38,9],['keysp',38,7.6],['ag',24,13.5,0,'Lead · AG'],['vox',19,14.5,0,'Vox 2'],['vox',29,14.5,0,'Vox 3'],['wedge',24,17,180],['wedge',19,18,180],['wedge',29,18,180],['podium',24,25.5,0,'Pulpit (sermon)']]],
+ christmas:['Christmas','Band, choir and strings & brass',[['choir',16,2.4],['choir',24,2.4],['choir',32,2.4],['r88',24,9.5],['drums',24,9.7],['shield',24,9.9],['grand',7,11,90],['bass',18.5,12],['eg',29.5,12],['vn1',36,12],['vn1',38.8,12],['vn2',36,15.5],['va',38.8,15.5],['vc',41.8,14],['tp',8,16],['tp',10.8,16],['hn',13.6,16],['cond',24,21.5,180,'Conductor'],['ag',24,17,0,'Worship leader'],['vox',19,17.5],['vox',29,17.5],['tree',3.5,4],['tree',44.5,4]]],
+ easter:['Easter','Band, brass and cross',[['cross',24,0.8],['r88',24,6],['drums',24,6.2],['shield',24,6.4],['grand',8.5,10,90],['bass',17,9],['eg',31,9],['nord88',38,10],['keysp',38,8.6],['tp',35,15],['tp',37.8,15],['tb',40.8,15],['ag',24,14.5,0,'Lead · AG'],['vox',19,15.5],['vox',29,15.5],['plant',4,20],['plant',44,20],['plant',18,23.5],['plant',30,23.5]]],
+ blank:['Blank stage','Start from nothing',[]]};
+$('#tpls').innerHTML=Object.entries(T).map(([k,[n,d]])=>`<button class="tpl" data-t="${k}"><b>${n}</b><span>${d}</span></button>`).join('');
+$('#tpls').onclick=e=>{const b=e.target.closest('[data-t]');if(b)newPlot(b.dataset.t)};
+function newPlot(t){if(!canWrite)return;const[n,,its]=T[t];const id=uid(),sx=S.stage.w/48,sy=(S.stage.d+S.stage.apron)/30;
+  S.plots[id]={name:n+' '+new Date().getFullYear(),event:t==='blank'?'other':t,date:today(),notes:'',refs:[],under:null,createdAt:Date.now(),items:its.map(([f,x,y,r,l])=>({id:uid(),f,x:+(x*sx).toFixed(2),y:+(y*sy).toFixed(2),r:r||0,label:l||''}))};
+  open(id);savePlot();setTimeout(()=>{$('#pName').focus();$('#pName').select()},50)}
+$('#newPlot').onclick=()=>{S.cur=null;S.sel.clear();renderHead();renderList();draw();$('#plots').classList.remove('open')};
+$('#dupPlot').onclick=()=>{const p=plot();if(!p)return;const id=uid();S.plots[id]={...clone(p),name:p.name+' (copy)',createdAt:Date.now()};open(id);savePlot();toast('Duplicated. Rename it and change the date.')};
+$('#delPlot').onclick=()=>{const p=plot();if(!p)return;confirmBox(`Delete “${p.name}”? Both of you lose it, and this can’t be undone.`,'Delete plot',()=>{const id=S.cur;delete S.plots[id];write('plots/'+id,DEL);open(null)})};
+
+/* ---------- export ---------- */
+$('#export').onclick=async()=>{const p=plot();if(!p)return;setStatus('Rendering…');
+  try{let underHref;if(p.under&&p.under.show!==false){const b=await (await fetch('/_blob/'+p.under.id)).blob();underHref=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(b)})}
+  const b=bounds(),px=40,head=3.2,W=b.w,H=b.h+head;
+  const svgS=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${b.x} ${b.y-head} ${W} ${H}" width="${W*px}" height="${H*px}"><style>text{font-family:"Barlow Condensed","Arial Narrow",Arial,sans-serif}</style><rect x="${b.x}" y="${b.y-head}" width="${W}" height="${H}" fill="#fff"/><text x="${b.x+.8}" y="${b.y-head+1.6}" font-size="1.5" font-weight="700" fill="#16181d">${esc(p.name)}</text><text x="${b.x+.8}" y="${b.y-head+2.7}" font-size=".8" fill="#646a75">${esc((EVENTS[p.event]||EVENTS.other)[0]+' · '+fmtDate(p.date)+' · '+(S.stage.name||'Stage')+' '+fmt(S.stage.w)+' × '+fmt(S.stage.d)+' · grid 1′')}</text>${stageMarkup(PRINT,{exp:1,underHref})}</svg>`;
+  const img=new Image();img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svgS);await img.decode();
+  const cv=document.createElement('canvas');cv.width=W*px;cv.height=H*px;cv.getContext('2d').drawImage(img,0,0);
+  const blob=await new Promise(r=>cv.toBlob(r,'image/png'));const fn=(p.name||'stage-plot').replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'-')+'.png';
+  if(downloads){await downloads.save({filename:fn,data:blob});setStatus('Exported')}
+  else{const u=URL.createObjectURL(blob);const m=document.createElement('div');m.className='modal lightbox';m.innerHTML=`<div class="box"><p class="hint" style="margin-top:0">Downloads aren’t available here. Right-click or long-press the image to save it.</p><img src="${u}" alt="Stage plot"></div>`;m.onclick=()=>m.remove();document.body.append(m);setStatus('')}}
+  catch(e){setStatus('');if(!e||e.code!=='declined')toast('Export failed: '+(e&&e.message||e))}};
+$('#present').onclick=()=>{document.body.classList.toggle('present');$('#present').textContent=document.body.classList.contains('present')?'Exit present':'Present';S.sel.clear();setTimeout(()=>{fit();draw()},30)};
+$('#undo').onclick=()=>undoRedo(hist,redo);$('#redo').onclick=()=>undoRedo(redo,hist);
+
+/* ---------- misc ui ---------- */
+let tt;function toast(t){let el=$('.toast');if(!el){el=document.createElement('div');el.className='toast';el.setAttribute('role','status');document.body.append(el)}el.textContent=t;clearTimeout(tt);tt=setTimeout(()=>el.remove(),3200)}
+function confirmBox(msg,ok,fn){const m=document.createElement('div');m.className='modal';m.innerHTML=`<div class="box"><p style="margin-top:0"></p><div class="row"><button class="btn" data-c>Cancel</button><button class="btn k" data-o></button></div></div>`;m.querySelector('p').textContent=msg;m.querySelector('[data-o]').textContent=ok;
+  m.onclick=e=>{if(e.target===m||e.target.dataset.c!==undefined)m.remove();if(e.target.dataset.o!==undefined){m.remove();fn()}};document.body.append(m);m.querySelector('[data-o]').focus()}
+function setRO(v){S._ro=v;canWrite=!v;document.body.classList.toggle('ro',v);renderHead();draw();renderSide();renderFigs();$('#hint').textContent=v?'View only. Ask the owner for Contributor or Editor access to make changes.':'Drag figures onto the stage. Drag empty space to pan.'}
+function renderAll(){renderList();renderHead();renderFigs();draw();renderSide()}
+
+/* ---------- boot ---------- */
+loadLocal();if(S.cur&&!S.plots[S.cur])S.cur=null;renderAll();updUndo();setStatus('');
+(async()=>{
+  if(!window.claude?.use){setStatus('Saved on this device only');return}
+  setStatus('Connecting…');
+  const to=setTimeout(()=>setStatus('Shared storage not reachable yet'),10000);
+  [db,user,assets,downloads]=await Promise.all(['db','user','assets','downloads'].map(n=>window.claude.use(n).catch(()=>null)));
+  if(!db){clearTimeout(to);setStatus('Saved on this device only');return}
+  mode='db';S.plots={};S.figs={};S.stage={w:48,d:24,apron:6,name:'',sample:true};
+  try{me=await user?.id()}catch(e){}
+  try{const c=await user?.can('data.write');if(c===false)setRO(true)}catch(e){}
+  let gotP=false;
+  db.collection('plots').onSnapshot(s=>{if(!s.metadata.fromCache){clearTimeout(to);gotP=true;if(!pending())setStatus('All changes saved')}
+    const seen=new Set();let curChanged=false,who=null;
+    for(const d of s.docs){seen.add(d.id);const data=d.data();if(d.id===S.cur){const busy=dragging||pending()||Date.now()-lastEdit<2500;if(busy)continue;if(JSON.stringify(S.plots[d.id])!==JSON.stringify(data)){curChanged=true;who=data.updatedBy}}S.plots[d.id]=clone(data)}
+    for(const id of Object.keys(S.plots))if(!seen.has(id)&&!(Q['plots/'+id]?.busy||Q['plots/'+id]?.next)&&!(id===S.cur&&Date.now()-lastEdit<2500))delete S.plots[id];
+    if(S.cur&&!S.plots[S.cur])S.cur=null;
+    if(!S.cur){try{const c=localStorage.getItem(LK+'.cur');if(c&&S.plots[c])S.cur=c}catch(e){}}
+    renderList();renderHead();
+    if(curChanged&&who&&who!==me){draw();renderSide();user?.profiles?.([who]).then(ps=>toast(((ps&&ps[who]&&ps[who].name)||'Someone')+' updated this plot')).catch(()=>{})}else draw();
+    if(S.tab!=='sel')renderSide();
+  },e=>{clearTimeout(to);setStatus('Couldn’t load shared plots')});
+  db.collection('figures').onSnapshot(s=>{const n={};for(const d of s.docs)n[d.id]=d.data();S.figs=n;renderFigs();draw()},()=>{});
+  db.doc('settings/stage').onSnapshot(d=>{if(d.exists){S.stage={...S.stage,...d.data()};fit();draw();renderStageTab()}},()=>{});
+})();
+}
+</script>
+</body>
+</html>
