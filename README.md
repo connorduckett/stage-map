@@ -49,3 +49,7 @@ Custom figures go with the plot, along with any sizes you've marked as measured.
 ## Shared version
 
 When the app is hosted as a Claude artifact, plots, figure sizes and the stage size are saved centrally. Everyone with access sees the same plots, and you can upload stage photos and seating charts to trace over. The downloaded file has none of these: it saves only in your own browser, and photo uploads are turned off.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
