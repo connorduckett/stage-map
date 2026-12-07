@@ -9,7 +9,15 @@ It's a single HTML file. It needs no install, build step or server.
 1. Download [`index.html`](index.html). On GitHub, open the file and click **Download raw file**, or use **Code → Download ZIP**.
 2. Open it in Chrome, Edge, Safari or Firefox.
 
-Plots are saved in the browser you open it in. If you use a different computer or browser, you won't see those plots, and clearing your browser data deletes them.
+Plots are saved in the browser you open it in. If you use a different computer or browser, you won't see those plots, and clearing your browser data deletes them. Use plot files to share and back up your plots.
+
+## Share and back up plots
+
+- **Send one plot:** open the plot, go to the **Plot** tab and click **Save plot file**. This saves a `.stageplot.json` file you can email or text.
+- **Open a plot someone sent you:** click **Open plot file** in the Plots list and pick the file. It's added as a new plot, so nothing you already have gets overwritten.
+- **Back up everything:** click **Back up all** in the Plots list. Opening that file later restores every plot in it.
+
+Custom figures go with the plot, along with any sizes you've marked as measured. Reference photos don't.
 
 ## What it does
 

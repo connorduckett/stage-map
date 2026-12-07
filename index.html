@@ -132,6 +132,7 @@ body.ro .edit-only{display:none!important}
       <div class="row" style="margin-bottom:8px"><h2 class="h3" style="margin:0">Plots</h2><button class="btn k edit-only" id="newPlot" style="flex:none">New plot</button></div>
       <input class="inp" id="pSearch" placeholder="Search plots" aria-label="Search plots">
       <select class="inp" id="pFilter" aria-label="Filter by event" style="margin-top:6px"></select>
+      <div class="row" style="margin-top:6px"><label class="btn edit-only" style="display:inline-flex;align-items:center;justify-content:center">Open plot file<input type="file" class="openFile" accept=".json,application/json" multiple hidden></label><button class="btn" id="backup" title="Save every plot in one file">Back up all</button></div>
     </div>
     <ul class="plist" id="plist"></ul>
   </aside>
@@ -152,6 +153,7 @@ body.ro .edit-only{display:none!important}
           <h2>Start a stage plot</h2>
           <p class="hint" style="margin:0">Pick a starting layout. Everything can be moved, relabelled or removed afterwards, and both of you see the same plots.</p>
           <div class="tpls" id="tpls"></div>
+          <p class="hint edit-only" style="margin:12px 0 0">Someone sent you a plot? <label style="color:var(--ink);text-decoration:underline;cursor:pointer">Open plot file<input type="file" class="openFile" accept=".json,application/json" multiple hidden></label></p>
         </div>
       </div>
     </div>
@@ -187,6 +189,9 @@ body.ro .edit-only{display:none!important}
       <h3 class="h3" style="margin-top:16px">What’s on this plot</h3>
       <ol class="inv" id="inv"></ol>
       <button class="btn" id="copyList" style="margin-top:8px">Copy list</button>
+      <h3 class="h3" style="margin-top:16px">Plot file</h3>
+      <p class="hint" style="margin-top:0">Save this plot as a file to send to someone else or keep as a backup. They open it with “Open plot file”.</p>
+      <button class="btn" id="saveFile">Save plot file</button>
       <div class="edit-only" style="margin-top:18px;border-top:1px solid var(--line);padding-top:12px">
         <div class="row"><button class="btn" id="dupPlot">Duplicate plot</button><button class="btn r" id="delPlot">Delete plot</button></div>
       </div>
@@ -555,7 +560,7 @@ function renderHead(){const p=plot();['#pName','#pEvent','#pDate'].forEach(s=>{$
 $('#pName').onchange=e=>{plot().name=e.target.value.trim()||'Untitled plot';savePlot()};
 $('#pEvent').onchange=e=>{plot().event=e.target.value;savePlot()};
 $('#pDate').onchange=e=>{plot().date=e.target.value;savePlot()};
-function open(id){S.cur=id;S.sel.clear();hist=[];redo=[];updUndo();try{localStorage.setItem(LK+'.cur',id||'')}catch(e){}renderHead();renderList();fit();draw();renderSide()}
+function open(id){if(document.activeElement===$('#pName'))$('#pName').blur();S.cur=id;S.sel.clear();hist=[];redo=[];updUndo();try{localStorage.setItem(LK+'.cur',id||'')}catch(e){}renderHead();renderList();fit();draw();renderSide()}
 
 /* ---------- templates ---------- */
 const T={
@@ -579,12 +584,38 @@ $('#export').onclick=async()=>{const p=plot();if(!p)return;setStatus('Rendering�
   const svgS=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${b.x} ${b.y-head} ${W} ${H}" width="${W*px}" height="${H*px}"><style>text{font-family:"Barlow Condensed","Arial Narrow",Arial,sans-serif}</style><rect x="${b.x}" y="${b.y-head}" width="${W}" height="${H}" fill="#fff"/><text x="${b.x+.8}" y="${b.y-head+1.6}" font-size="1.5" font-weight="700" fill="#16181d">${esc(p.name)}</text><text x="${b.x+.8}" y="${b.y-head+2.7}" font-size=".8" fill="#646a75">${esc((EVENTS[p.event]||EVENTS.other)[0]+' · '+fmtDate(p.date)+' · '+(S.stage.name||'Stage')+' '+fmt(S.stage.w)+' × '+fmt(S.stage.d)+' · grid 1′')}</text>${stageMarkup(PRINT,{exp:1,underHref})}</svg>`;
   const img=new Image();img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svgS);await img.decode();
   const cv=document.createElement('canvas');cv.width=W*px;cv.height=H*px;cv.getContext('2d').drawImage(img,0,0);
-  const blob=await new Promise(r=>cv.toBlob(r,'image/png'));const fn=(p.name||'stage-plot').replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'-')+'.png';
-  if(downloads){await downloads.save({filename:fn,data:blob});setStatus('Exported')}
+  const blob=await new Promise(r=>cv.toBlob(r,'image/png'));const fn=slug(p.name)+'.png';
+  if(downloads||!window.claude?.use){setStatus('');await saveFile(fn,blob)}
   else{const u=URL.createObjectURL(blob);const m=document.createElement('div');m.className='modal lightbox';m.innerHTML=`<div class="box"><p class="hint" style="margin-top:0">Downloads aren’t available here. Right-click or long-press the image to save it.</p><img src="${u}" alt="Stage plot"></div>`;m.onclick=()=>m.remove();document.body.append(m);setStatus('')}}
   catch(e){setStatus('');if(!e||e.code!=='declined')toast('Export failed: '+(e&&e.message||e))}};
 $('#present').onclick=()=>{document.body.classList.toggle('present');$('#present').textContent=document.body.classList.contains('present')?'Exit present':'Present';S.sel.clear();setTimeout(()=>{fit();draw()},30)};
 $('#undo').onclick=()=>undoRedo(hist,redo);$('#redo').onclick=()=>undoRedo(redo,hist);
+
+
+/* ---------- plot files ---------- */
+const slug=n=>(n||'stage-plot').replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'-')||'stage-plot';
+async function saveFile(fn,data){
+  if(downloads){try{await downloads.save({filename:fn,data});toast('Saved '+fn)}catch(e){if(!e||e.code!=='declined')toast('Couldn’t save: '+(e&&e.message||'unknown error'))}return}
+  if(window.claude?.use){toast('Saving files isn’t available here.');return}
+  const u=URL.createObjectURL(data instanceof Blob?data:new Blob([data],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download=fn;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast('Saved '+fn)}
+function packPlots(ids){const plots=ids.map(id=>{const p=clone(S.plots[id]);delete p.updatedBy;return p});const figures={};
+  for(const p of plots)for(const i of p.items||[])if(S.figs[i.f]&&(S.figs[i.f].custom||!BUILT[i.f]||S.figs[i.f].measured))figures[i.f]=S.figs[i.f];
+  return JSON.stringify({app:'stage-plot',version:1,savedAt:new Date().toISOString(),stage:S.stage,plots,figures},null,1)}
+$('#saveFile').onclick=()=>{const p=plot();if(p)saveFile(slug(p.name)+(p.date?'-'+p.date:'')+'.stageplot.json',packPlots([S.cur]))};
+$('#backup').onclick=()=>{const ids=Object.keys(S.plots);if(!ids.length){toast('No plots to back up yet.');return}saveFile('stage-plots-backup-'+today()+'.json',packPlots(ids))};
+async function importFiles(files){if(!canWrite)return;let n=0,last=null,dropped=false,bad=[];
+  for(const f of files){let j;try{j=JSON.parse(await f.text())}catch(e){bad.push(f.name);continue}
+    if(!j||j.app!=='stage-plot'||!Array.isArray(j.plots)){bad.push(f.name);continue}
+    for(const[id,o]of Object.entries(j.figures||{})){if(!o||typeof o!=='object')continue;
+      if(o.custom&&!S.figs[id]){const c={custom:true,name:String(o.name||'Custom figure').slice(0,80),cat:CATS[o.cat]?o.cat:'stage',shape:['rect','round','person'].includes(o.shape)?o.shape:'rect',w:+o.w||2,d:+o.d||2,measured:!!o.measured};S.figs[id]=c;write('figures/'+id,c)}}
+    for(const p of j.plots){if(!p||!Array.isArray(p.items))continue;const id=uid();
+      if((p.refs&&p.refs.length)||p.under)dropped=true;
+      S.plots[id]={name:String(p.name||'Imported plot').slice(0,120),event:EVENTS[p.event]?p.event:'other',date:/^\d{4}-\d{2}-\d{2}$/.test(p.date||'')?p.date:'',notes:String(p.notes||''),refs:[],under:null,createdAt:Date.now(),
+        items:p.items.filter(i=>i&&typeof i.f==='string').map(i=>({id:uid(),f:i.f,x:+i.x||0,y:+i.y||0,r:+i.r||0,label:String(i.label||'').slice(0,80),...(i.note?{note:String(i.note).slice(0,200)}:{}),...(i.k?{k:true}:{})}))};
+      S.plots[id].updatedAt=Date.now();S.plots[id].updatedBy=me||null;lastEdit=Date.now();write('plots/'+id,clone(S.plots[id]));last=id;n++}}
+  if(last)open(last);renderFigs();
+  toast(n?`Opened ${n} plot${n>1?'s':''}`+(dropped?'. Reference photos don’t travel with plot files.':'.')+(bad.length?` Skipped ${bad.join(', ')}.`:''):'That isn’t a stage plot file.')}
+document.addEventListener('change',e=>{if(e.target.classList?.contains('openFile')){const fs=[...e.target.files];e.target.value='';$('#plots').classList.remove('open');importFiles(fs)}});
 
 /* ---------- misc ui ---------- */
 let tt;function toast(t){let el=$('.toast');if(!el){el=document.createElement('div');el.className='toast';el.setAttribute('role','status');document.body.append(el)}el.textContent=t;clearTimeout(tt);tt=setTimeout(()=>el.remove(),3200)}
