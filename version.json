@@ -1,0 +1,9 @@
+{
+  "version": "1.2.0",
+  "date": "2026-12-07",
+  "notes": [
+    "New Settings tab with Check for updates",
+    "An Update button appears when a new version is out",
+    "Save, open and back up plot files"
+  ]
+}

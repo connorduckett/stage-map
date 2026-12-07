@@ -96,6 +96,7 @@ main{display:flex;flex-direction:column;min-height:0}
 .ref div span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ref button{border:0;background:none;padding:2px 4px;font-size:12px;color:var(--muted)}
 .inv{font-size:14px;margin:0;padding-left:18px}
+.upd{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-top:8px}.upd ul{margin:6px 0;padding-left:18px;font-size:14px}.upd .row{margin-top:8px}
 .toast{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--bar);color:#fff;padding:9px 14px;border-radius:8px;font-size:14px;z-index:9;max-width:90vw}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:grid;place-items:center;z-index:8;padding:16px}
 .modal .box{background:var(--paper);border-radius:10px;padding:18px;max-width:440px;width:100%}
@@ -123,6 +124,7 @@ body.ro .edit-only{display:none!important}
   <span id="status">Loading…</span>
   <button class="bbtn edit-only" id="undo" title="Undo (⌘Z)">Undo</button>
   <button class="bbtn edit-only" id="redo" title="Redo (⇧⌘Z)">Redo</button>
+  <button class="bbtn y" id="updBtn" hidden>Update available</button>
   <button class="bbtn" id="present">Present</button>
   <button class="bbtn y" id="export">Export PNG</button>
 </header>
@@ -163,7 +165,7 @@ body.ro .edit-only{display:none!important}
       <button role="tab" id="tAdd" aria-selected="true">Figures</button>
       <button role="tab" id="tSel" aria-selected="false">Selected</button>
       <button role="tab" id="tPlot" aria-selected="false">Plot</button>
-      <button role="tab" id="tStage" aria-selected="false">Stage</button>
+      <button role="tab" id="tStage" aria-selected="false">Settings</button>
     </div>
     <div class="tabp pad" id="pAdd">
       <input class="inp" id="search" placeholder="Find a figure" aria-label="Find a figure">
@@ -197,7 +199,8 @@ body.ro .edit-only{display:none!important}
       </div>
     </div>
     <div class="tabp pad" id="pStage" hidden>
-      <p class="hint">The stage outline used by every plot. Measure the real stage and enter it here.</p>
+      <h3 class="h3">Stage size</h3>
+      <p class="hint" style="margin-top:0">The stage outline used by every plot. Measure the real stage and enter it here.</p>
       <div class="row"><div class="field"><label for="sW">Width</label><input class="inp" id="sW"></div><div class="field"><label for="sD">Depth</label><input class="inp" id="sD"></div></div>
       <div class="field"><label for="sA">Curved apron (front edge, beyond depth)</label><input class="inp" id="sA"></div>
       <div class="field"><label for="sN">Stage name</label><input class="inp" id="sN" placeholder="Main sanctuary"></div>
@@ -205,6 +208,8 @@ body.ro .edit-only{display:none!important}
       <p class="hint" id="sNote" style="margin-top:10px"></p>
       <h3 class="h3" style="margin-top:16px">Shortcuts</h3>
       <p class="hint" style="margin:0">Arrows nudge 3″ (Shift: 1′) · R rotates 15° · ⌘D duplicates · Delete removes · Shift-click selects several · ⌘Z undo</p>
+      <h3 class="h3" style="margin-top:16px" id="updHead">App updates</h3>
+      <div id="updBox"></div>
     </div>
   </aside>
 </div>
@@ -617,6 +622,50 @@ async function importFiles(files){if(!canWrite)return;let n=0,last=null,dropped=
   toast(n?`Opened ${n} plot${n>1?'s':''}`+(dropped?'. Reference photos don’t travel with plot files.':'.')+(bad.length?` Skipped ${bad.join(', ')}.`:''):'That isn’t a stage plot file.')}
 document.addEventListener('change',e=>{if(e.target.classList?.contains('openFile')){const fs=[...e.target.files];e.target.value='';$('#plots').classList.remove('open');importFiles(fs)}});
 
+
+/* ---------- app updates ---------- */
+const APP_VERSION='1.2.0',REPO='connorduckett/stage-plot',RAW='https://raw.githubusercontent.com/'+REPO+'/main/',REPO_URL='https://github.com/'+REPO;
+const ONLINE=!!window.claude?.use;
+const UK='stageplot.updates';
+const newer=(a,b)=>{const x=String(a).split('.').map(n=>parseInt(n)||0),y=String(b).split('.').map(n=>parseInt(n)||0);for(let i=0;i<3;i++)if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);return false};
+const U={latest:null,state:'idle',err:'',got:false,auto:true};
+try{const j=JSON.parse(localStorage.getItem(UK)||'{}');U.auto=j.auto!==false}catch(e){}
+const saveU=()=>{try{localStorage.setItem(UK,JSON.stringify({auto:U.auto}))}catch(e){}};
+async function checkUpdates(manual){
+  if(ONLINE)return;U.state='checking';renderUpd();
+  try{const r=await fetch(RAW+'version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('GitHub answered '+r.status);
+    const j=await r.json();if(!j||typeof j.version!=='string'||!/^\d+\.\d+\.\d+$/.test(j.version))throw new Error('The version file on GitHub is malformed');
+    U.latest={version:j.version,date:String(j.date||''),notes:Array.isArray(j.notes)?j.notes.map(String).slice(0,12):[]};U.state='done';
+    if(manual&&!newer(U.latest.version,APP_VERSION))toast('You have the latest version.')}
+  catch(e){U.state='error';U.err=e&&e.message||'';if(manual)toast('Couldn’t check for updates. Are you online?')}
+  renderUpd()}
+async function downloadUpdate(){const v=U.latest&&U.latest.version;if(!v)return;U.state='downloading';renderUpd();
+  try{const r=await fetch(RAW+'index.html?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('GitHub answered '+r.status);const t=await r.text();
+    if(!t.includes("APP_VERSION='"))throw new Error('The downloaded file doesn’t look like Stage Plot');
+    await saveFile('Stage-Plot-'+v+'.html',new Blob([t],{type:'text/html'}));U.got=true}
+  catch(e){toast('Download failed: '+(e&&e.message||'unknown error'))}
+  U.state='done';renderUpd()}
+function renderUpd(){
+  const has=!ONLINE&&U.latest&&newer(U.latest.version,APP_VERSION);$('#updBtn').hidden=!has;if(has)$('#updBtn').textContent='Update to '+U.latest.version;
+  const el=$('#updBox');
+  if(ONLINE){el.innerHTML=`<p class="hint" style="margin-top:0">Version ${APP_VERSION}. This is the online version, which is always up to date. The downloadable app is at <a href="${REPO_URL}">github.com/${REPO}</a>.</p>`;return}
+  let h=`<p class="hint" style="margin:0">You have version ${APP_VERSION}.</p>`;
+  if(U.state==='checking')h+='<p class="hint">Checking GitHub…</p>';
+  else if(U.state==='error')h+=`<p class="hint est">Couldn’t reach GitHub to check for updates.${U.err?' ('+esc(U.err)+')':''}</p>`;
+  else if(U.latest&&!has)h+=`<p class="hint ok">Up to date. ${esc(U.latest.version)} is the newest version.</p>`;
+  if(has)h+=`<div class="upd"><b class="cond" style="font-size:18px">Version ${esc(U.latest.version)} is available</b>${U.latest.date?` <span class="hint">· ${esc(fmtDate(U.latest.date))}</span>`:''}
+    ${U.latest.notes.length?`<ul>${U.latest.notes.map(n=>`<li>${esc(n)}</li>`).join('')}</ul>`:''}
+    <ol class="hint" style="padding-left:18px;margin:6px 0">
+      <li>Back up your plots first.</li><li>Download the new version and open it.</li><li>If your plots don’t appear in the new file, click <b>Open plot file</b> and pick your backup.</li></ol>
+    <div class="row"><button class="btn" id="updBackup">Back up plots</button><button class="btn k" id="updGet" ${U.state==='downloading'?'disabled':''}>${U.state==='downloading'?'Downloading…':'Download update'}</button></div>
+    ${U.got?'<p class="hint ok" style="margin-bottom:0">Downloaded. Open the new file from your Downloads folder, then delete the old one.</p>':''}</div>`;
+  h+=`<div class="row" style="margin-top:8px"><button class="btn" id="updCheck" ${U.state==='checking'?'disabled':''}>Check for updates</button></div>
+    <label class="hint" style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="updAuto" ${U.auto?'checked':''}> Check automatically when the app opens</label>`;
+  el.innerHTML=h}
+$('#updBox').addEventListener('click',e=>{const id=e.target.id;if(id==='updCheck')checkUpdates(true);if(id==='updGet')downloadUpdate();if(id==='updBackup')$('#backup').click()});
+$('#updBox').addEventListener('change',e=>{if(e.target.id==='updAuto'){U.auto=e.target.checked;saveU()}});
+$('#updBtn').onclick=()=>{showTab('stage');setTimeout(()=>$('#updHead').scrollIntoView({behavior:'smooth',block:'start'}),30)};
+
 /* ---------- misc ui ---------- */
 let tt;function toast(t){let el=$('.toast');if(!el){el=document.createElement('div');el.className='toast';el.setAttribute('role','status');document.body.append(el)}el.textContent=t;clearTimeout(tt);tt=setTimeout(()=>el.remove(),3200)}
 function confirmBox(msg,ok,fn){const m=document.createElement('div');m.className='modal';m.innerHTML=`<div class="box"><p style="margin-top:0"></p><div class="row"><button class="btn" data-c>Cancel</button><button class="btn k" data-o></button></div></div>`;m.querySelector('p').textContent=msg;m.querySelector('[data-o]').textContent=ok;
@@ -625,7 +674,7 @@ function setRO(v){S._ro=v;canWrite=!v;document.body.classList.toggle('ro',v);ren
 function renderAll(){renderList();renderHead();renderFigs();draw();renderSide()}
 
 /* ---------- boot ---------- */
-loadLocal();if(S.cur&&!S.plots[S.cur])S.cur=null;renderAll();updUndo();setStatus('');
+loadLocal();if(S.cur&&!S.plots[S.cur])S.cur=null;renderAll();updUndo();setStatus('');renderUpd();if(!ONLINE&&U.auto)checkUpdates(false);
 (async()=>{
   if(!window.claude?.use){setStatus('Saved on this device only');return}
   setStatus('Connecting…');

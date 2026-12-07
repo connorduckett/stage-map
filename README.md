@@ -46,6 +46,18 @@ Custom figures go with the plot, along with any sizes you've marked as measured.
 | Shift-click | Select several |
 | ⌘/Ctrl + Z | Undo (add Shift to redo) |
 
+## Updates
+
+Open **Settings → App updates** to see your version and click **Check for updates**. The app also checks each time it opens (you can turn this off). When a new version is out, an **Update** button appears at the top. It walks you through backing up your plots and downloading the new file.
+
+If your plots don't show up after you open the new file, click **Open plot file** and pick the backup.
+
+### Publishing an update (maintainers)
+
+1. Change `APP_VERSION` in `index.html`, e.g. `1.2.0` → `1.3.0`.
+2. Set the same version in `version.json`, with today's date and a few short notes.
+3. Commit and push to `main`. Anyone with an older copy is offered the update the next time they open the app.
+
 ## Shared version
 
 When the app is hosted as a Claude artifact, plots, figure sizes and the stage size are saved centrally. Everyone with access sees the same plots, and you can upload stage photos and seating charts to trace over. The downloaded file has none of these: it saves only in your own browser, and photo uploads are turned off.
