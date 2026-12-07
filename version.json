@@ -1,9 +1,9 @@
 {
-  "version": "1.2.0",
+  "version": "1.2.1",
   "date": "2026-12-07",
   "notes": [
+    "The app is now called Stage Map",
     "New Settings tab with Check for updates",
-    "An Update button appears when a new version is out",
     "Save, open and back up plot files"
   ]
 }

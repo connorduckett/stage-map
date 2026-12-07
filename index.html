@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Stage Plot</title>
-<meta name="claude:search" content="A shared stage plot editor for planning worship stage layouts for events like Christmas, Easter and Sunday services. Drag top-down figures such as grand pianos, keyboards, drum kits, musicians, orchestra seats, podiums, risers and monitors onto a scaled stage drawing, label them, and save named plots. Works like a theatre ground plan or a band's stage plot and input diagram, with true-to-size figures, reference photo underlays and PNG export.">
+<title>Stage Map</title>
+<meta name="claude:search" content="Stage Map is a shared stage plot editor for planning worship stage layouts for events like Christmas, Easter and Sunday services. Drag top-down figures such as grand pianos, keyboards, drum kits, musicians, orchestra seats, podiums, risers and monitors onto a scaled stage drawing, label them, and save named plots. Works like a theatre ground plan or a band's stage plot and input diagram, with true-to-size figures, reference photo underlays and PNG export.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -116,7 +116,7 @@ body.ro .edit-only{display:none!important}
 <body>
 <header class="bar">
   <button class="bbtn" id="plotsBtn" aria-label="Show plots">Plots</button>
-  <div class="brand"><i></i>Stage Plot</div>
+  <div class="brand"><i></i>Stage Map</div>
   <input id="pName" aria-label="Plot name" placeholder="Plot name" class="edit-only">
   <select id="pEvent" aria-label="Event type" class="edit-only"></select>
   <input id="pDate" type="date" aria-label="Event date" class="edit-only">
@@ -598,7 +598,7 @@ $('#undo').onclick=()=>undoRedo(hist,redo);$('#redo').onclick=()=>undoRedo(redo,
 
 
 /* ---------- plot files ---------- */
-const slug=n=>(n||'stage-plot').replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'-')||'stage-plot';
+const slug=n=>(n||'stage-map').replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'-')||'stage-map';
 async function saveFile(fn,data){
   if(downloads){try{await downloads.save({filename:fn,data});toast('Saved '+fn)}catch(e){if(!e||e.code!=='declined')toast('Couldn’t save: '+(e&&e.message||'unknown error'))}return}
   if(window.claude?.use){toast('Saving files isn’t available here.');return}
@@ -607,7 +607,7 @@ function packPlots(ids){const plots=ids.map(id=>{const p=clone(S.plots[id]);dele
   for(const p of plots)for(const i of p.items||[])if(S.figs[i.f]&&(S.figs[i.f].custom||!BUILT[i.f]||S.figs[i.f].measured))figures[i.f]=S.figs[i.f];
   return JSON.stringify({app:'stage-plot',version:1,savedAt:new Date().toISOString(),stage:S.stage,plots,figures},null,1)}
 $('#saveFile').onclick=()=>{const p=plot();if(p)saveFile(slug(p.name)+(p.date?'-'+p.date:'')+'.stageplot.json',packPlots([S.cur]))};
-$('#backup').onclick=()=>{const ids=Object.keys(S.plots);if(!ids.length){toast('No plots to back up yet.');return}saveFile('stage-plots-backup-'+today()+'.json',packPlots(ids))};
+$('#backup').onclick=()=>{const ids=Object.keys(S.plots);if(!ids.length){toast('No plots to back up yet.');return}saveFile('stage-map-backup-'+today()+'.json',packPlots(ids))};
 async function importFiles(files){if(!canWrite)return;let n=0,last=null,dropped=false,bad=[];
   for(const f of files){let j;try{j=JSON.parse(await f.text())}catch(e){bad.push(f.name);continue}
     if(!j||j.app!=='stage-plot'||!Array.isArray(j.plots)){bad.push(f.name);continue}
@@ -624,7 +624,7 @@ document.addEventListener('change',e=>{if(e.target.classList?.contains('openFile
 
 
 /* ---------- app updates ---------- */
-const APP_VERSION='1.2.0',REPO='connorduckett/stage-plot',RAW='https://raw.githubusercontent.com/'+REPO+'/main/',REPO_URL='https://github.com/'+REPO;
+const APP_VERSION='1.2.1',REPO='connorduckett/stage-map',RAW='https://raw.githubusercontent.com/'+REPO+'/main/',REPO_URL='https://github.com/'+REPO;
 const ONLINE=!!window.claude?.use;
 const UK='stageplot.updates';
 const newer=(a,b)=>{const x=String(a).split('.').map(n=>parseInt(n)||0),y=String(b).split('.').map(n=>parseInt(n)||0);for(let i=0;i<3;i++)if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);return false};
@@ -641,8 +641,8 @@ async function checkUpdates(manual){
   renderUpd()}
 async function downloadUpdate(){const v=U.latest&&U.latest.version;if(!v)return;U.state='downloading';renderUpd();
   try{const r=await fetch(RAW+'index.html?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('GitHub answered '+r.status);const t=await r.text();
-    if(!t.includes("APP_VERSION='"))throw new Error('The downloaded file doesn’t look like Stage Plot');
-    await saveFile('Stage-Plot-'+v+'.html',new Blob([t],{type:'text/html'}));U.got=true}
+    if(!t.includes("APP_VERSION='"))throw new Error('The downloaded file doesn’t look like Stage Map');
+    await saveFile('Stage-Map-'+v+'.html',new Blob([t],{type:'text/html'}));U.got=true}
   catch(e){toast('Download failed: '+(e&&e.message||'unknown error'))}
   U.state='done';renderUpd()}
 function renderUpd(){

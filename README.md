@@ -1,4 +1,4 @@
-# Stage Plot
+# Stage Map
 
 A drag-and-drop stage plot editor for church worship teams. Use it to lay out the stage for Sunday services, Christmas, Easter and special events, with figures drawn to scale.
 
