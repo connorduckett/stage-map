@@ -6,7 +6,8 @@ It's a single HTML file. It needs no install, build step or server.
 
 ## Download and run
 
-1. Download [`index.html`](index.html). On GitHub, open the file and click **Download raw file**, or use **Code → Download ZIP**.
+1. Go to the [latest release](https://github.com/connorduckett/stage-map/releases/latest) and download **Stage-Map.html** under Assets.
+   ([Direct download link](https://github.com/connorduckett/stage-map/releases/latest/download/Stage-Map.html). This link always gets the newest version.)
 2. Open it in Chrome, Edge, Safari or Firefox.
 
 Plots are saved in the browser you open it in. If you use a different computer or browser, you won't see those plots, and clearing your browser data deletes them. Use plot files to share and back up your plots.
@@ -57,6 +58,10 @@ If your plots don't show up after you open the new file, click **Open plot file*
 1. Change `APP_VERSION` in `index.html`, e.g. `1.2.0` → `1.3.0`.
 2. Set the same version in `version.json`, with today's date and a few short notes.
 3. Commit and push to `main`. Anyone with an older copy is offered the update the next time they open the app.
+4. Create a release with the app attached as `Stage-Map.html`:
+   ```bash
+   cp index.html /tmp/Stage-Map.html && gh release create v1.3.0 /tmp/Stage-Map.html --title "Stage Map 1.3.0" --notes "What changed"
+   ```
 
 ## Shared version
 
