@@ -34,6 +34,7 @@ button{cursor:pointer}
 .bar .grow{flex:1 1 0}
 .bbtn{background:#262930;border:1px solid #3a3e47;color:var(--barink);border-radius:6px;height:38px;padding:0 12px;white-space:nowrap}
 .bbtn:hover{background:#30343c}.bbtn.y{background:var(--acc);color:#111;border-color:var(--acc);font-weight:600}
+.bbtn.ico{width:38px;padding:0;display:inline-grid;place-items:center}.bbtn.ico[aria-pressed=true]{border-color:var(--acc);color:var(--acc)}
 .bbtn:disabled{opacity:.4;cursor:default}
 #status{font-size:13px;color:#aab0ba;white-space:nowrap}
 .app{display:grid;grid-template-columns:250px minmax(0,1fr) 300px;height:calc(100% - 54px)}
@@ -127,6 +128,7 @@ body.ro .edit-only{display:none!important}
   <button class="bbtn y" id="updBtn" hidden>Update available</button>
   <button class="bbtn" id="present">Present</button>
   <button class="bbtn y" id="export">Export PNG</button>
+  <button class="bbtn ico" id="setBtn" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
 </header>
 <div class="app">
   <aside class="col" id="plots">
@@ -476,7 +478,7 @@ function dupSel(){const n=[];change(()=>{for(const id of S.sel){const i=item(id)
 
 /* ---------- side panels ---------- */
 const TABS={add:'#tAdd',sel:'#tSel',plot:'#tPlot',stage:'#tStage'},PANES={add:'#pAdd',sel:'#pSel',plot:'#pPlot',stage:'#pStage'};
-function showTab(t){S.tab=t;for(const k in TABS){$(TABS[k]).setAttribute('aria-selected',k===t);$(PANES[k]).hidden=k!==t}renderSide()}
+function showTab(t){S.tab=t;$('#setBtn').setAttribute('aria-pressed',t==='stage');for(const k in TABS){$(TABS[k]).setAttribute('aria-selected',k===t);$(PANES[k]).hidden=k!==t}renderSide()}
 for(const k in TABS)$(TABS[k]).onclick=()=>showTab(k);
 const icon=f=>{const m=Math.max(f.w,f.d)*.62+.4;return `<svg viewBox="${-m} ${-m*.62} ${2*m} ${1.24*m}" aria-hidden="true">${f.kind==='text'?`<text x="0" y="0" font-size="${m*.5}" text-anchor="middle" dominant-baseline="central" font-family="Barlow Condensed" font-weight="700" fill="currentColor">Aa</text>`:shape(f,LIVE)}</svg>`};
 function renderFigs(){
@@ -642,7 +644,7 @@ document.addEventListener('change',e=>{if(e.target.classList?.contains('openFile
 
 
 /* ---------- app updates ---------- */
-const APP_VERSION='1.4.0',REPO='connorduckett/stage-map',RAW='https://raw.githubusercontent.com/'+REPO+'/main/',REPO_URL='https://github.com/'+REPO;
+const APP_VERSION='1.4.1',REPO='connorduckett/stage-map',RAW='https://raw.githubusercontent.com/'+REPO+'/main/',REPO_URL='https://github.com/'+REPO;
 const ONLINE=!!window.claude?.use;
 const UK='stageplot.updates';
 const newer=(a,b)=>{const x=String(a).split('.').map(n=>parseInt(n)||0),y=String(b).split('.').map(n=>parseInt(n)||0);for(let i=0;i<3;i++)if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);return false};
@@ -682,6 +684,7 @@ function renderUpd(){
   el.innerHTML=h}
 $('#updBox').addEventListener('click',e=>{const id=e.target.id;if(id==='updCheck')checkUpdates(true);if(id==='updGet')downloadUpdate();if(id==='updBackup')$('#backup').click()});
 $('#updBox').addEventListener('change',e=>{if(e.target.id==='updAuto'){U.auto=e.target.checked;saveU()}});
+$('#setBtn').onclick=()=>{showTab('stage');const t=$('#tStage');if(t.getBoundingClientRect().top>innerHeight-60)t.scrollIntoView({behavior:'smooth',block:'start'});t.focus({preventScroll:true})};
 $('#updBtn').onclick=()=>{showTab('stage');setTimeout(()=>$('#updHead').scrollIntoView({behavior:'smooth',block:'start'}),30)};
 
 /* ---------- desktop app (Stage Map for Mac and Windows) ---------- */

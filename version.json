@@ -1,7 +1,8 @@
 {
-  "version": "1.4.0",
+  "version": "1.4.1",
   "date": "2026-12-07",
   "notes": [
+    "New gear button in the top bar opens Settings, where the update check is",
     "The stage is now the Worship Center outline from Nightwatch, with the choir loft",
     "New Worship Center template with the band, keys, partitions, vocal spots, pulpit and orchestra rows",
     "New figures: walnut partition, glass drum booth, laptop on stand"
