@@ -1,10 +1,10 @@
 {
-  "version": "1.4.1",
+  "version": "1.5.0",
   "date": "2026-12-07",
   "notes": [
-    "New gear button in the top bar opens Settings, where the update check is",
-    "The stage is now the Worship Center outline from Nightwatch, with the choir loft",
-    "New Worship Center template with the band, keys, partitions, vocal spots, pulpit and orchestra rows",
-    "New figures: walnut partition, glass drum booth, laptop on stand"
+    "Copy, cut and paste items (⌘C, ⌘X, ⌘V), also between plots",
+    "Hold Option and drag an item to drag off a copy",
+    "StageRight choral risers: the full 7-section arc and single sections, at real size",
+    "New template: Worship Center with the choir risers in front of the loft"
   ]
 }

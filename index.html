@@ -48,7 +48,7 @@ main{display:flex;flex-direction:column;min-height:0}
 .hint{font-size:13px;color:var(--muted)}
 #wrap{position:relative;flex:1;min-height:340px;overflow:hidden;touch-action:none;background:var(--bg)}
 #stage{position:absolute;inset:0;width:100%;height:100%;user-select:none;-webkit-user-select:none}
-#stage .it{cursor:grab}#stage .it.lk{cursor:default}
+#stage .it{cursor:grab}body.alt #stage .it:not(.lk){cursor:copy}#stage .it.lk{cursor:default}
 #stage text{font-family:"Barlow Condensed","Arial Narrow",sans-serif}
 .h3{font:700 17px "Barlow Condensed",sans-serif;margin:0 0 8px;letter-spacing:.01em}
 .pad{padding:14px 14px}
@@ -211,7 +211,7 @@ body.ro .edit-only{display:none!important}
       <button class="btn edit-only" id="sWC" style="width:100%;margin-top:6px">Use Worship Center outline</button>
       <p class="hint" id="sNote" style="margin-top:10px"></p>
       <h3 class="h3" style="margin-top:16px">Shortcuts</h3>
-      <p class="hint" style="margin:0">Arrows nudge 3″ (Shift: 1′) · R rotates 15° · ⌘D duplicates · Delete removes · Shift-click selects several · ⌘Z undo</p>
+      <p class="hint" style="margin:0">Arrows nudge 3″ (Shift: 1′) · R rotates 15° · ⌘C copy · ⌘X cut · ⌘V paste (also into another plot) · Option-drag drags off a copy · ⌘D duplicates · Delete removes · Shift-click selects several · ⌘Z undo</p>
       <h3 class="h3" style="margin-top:16px" id="updHead">App updates</h3>
       <div id="updBox"></div>
     </div>
@@ -260,6 +260,8 @@ const F=[
 ['podium','Podium / pulpit','vocals',2.5,2,'podium',{short:'Podium'}],
 ['acrylic','Acrylic podium','vocals',2,1.6,'podium',{short:'Podium'}],
 ['choir','Choir riser (3 step)','vocals',6,4.5,'steps',{short:'Choir riser'}],
+['rarc','Choral riser, 7-section arc (StageRight)','vocals',36.99,11.88,'rarc',{short:'Choir risers',n:7}],
+['rsec','Choral riser section (StageRight)','vocals',6,5.33,'rsec',{short:'Riser section'}],
 ['vn1','Violin I','orch',2.5,3,'seat',{ab:'Vn1'}],['vn2','Violin II','orch',2.5,3,'seat',{ab:'Vn2'}],
 ['va','Viola','orch',2.5,3,'seat',{ab:'Va'}],['vc','Cello','orch',3,3.5,'seat',{ab:'Vc',big:1}],
 ['db','Double bass','orch',3,4,'seat',{ab:'Db',big:1}],['fl','Flute','orch',2.5,3,'seat',{ab:'Fl'}],
@@ -377,6 +379,9 @@ function shape(f,P){
   case 'mstand':return R(x,y,w,d*.25,.04)+`<line x1="0" y1="${y+d*.25}" x2="0" y2="${-y}" ${L}/>`;
   case 'chair':return R(x,y+d*.18,w,d*.82,.15)+R(x,y,w,d*.22,.08);
   case 'counter':{const e=Math.min(d,1.08);return R(x+e,-d*.38,w-2*e,d*.76,.04)+R(x,-e/2,e,e,.05,W)+R(-x-e,-e/2,e,e,.05,W)}
+  case 'rsec':{const f2=w*14/36;let o=`<path d="M${x},${y} H${-x} L${f2},${-y} H${-f2} Z" ${A}/>`;for(let k=1;k<4;k++){const yy=y+d*k/4,hw=w/2-(w/2-f2)*k/4;o+=`<line x1="${-hw}" y1="${yy}" x2="${hw}" y2="${yy}" ${L}/>`}return o}
+  case 'rarc':{const n=f.n||7,a=Math.atan((3-7/3)/(16/3)),Rb=3/Math.sin(a),Rf=(7/3)/Math.sin(a),cy=y+Rb*Math.cos(a),P=(rr,t)=>`${(rr*Math.sin(t)).toFixed(3)},${(cy-rr*Math.cos(t)).toFixed(3)}`;let o='';
+    for(let i=0;i<n;i++){const t0=(i-n/2)*2*a,t1=t0+2*a;o+=`<path d="M${P(Rb,t0)} L${P(Rb,t1)} L${P(Rf,t1)} L${P(Rf,t0)} Z" ${A}/>`;for(let k=1;k<4;k++){const rr=Rb-(Rb-Rf)*k/4;o+=`<line x1="${P(rr,t0).split(',')[0]}" y1="${P(rr,t0).split(',')[1]}" x2="${P(rr,t1).split(',')[0]}" y2="${P(rr,t1).split(',')[1]}" ${L}/>`}}return o}
   case 'round':return C(0,0,Math.min(w,d)/2);
   case 'tree':{const r=Math.min(w,d)/2;return C(0,0,r)+Array.from({length:8},(_,i)=>{const a=i*Math.PI/4;return `<line x1="0" y1="0" x2="${(Math.cos(a)*r*.85).toFixed(2)}" y2="${(Math.sin(a)*r*.85).toFixed(2)}" ${L}/>`}).join('')+C(0,0,r*.18,W)}
   case 'plant':{const r=Math.min(w,d)/2;return C(-r*.35,-r*.2,r*.5)+C(r*.35,-r*.2,r*.5)+C(0,r*.35,r*.5)}
@@ -437,7 +442,9 @@ svg.addEventListener('pointerdown',e=>{
     if(e.shiftKey||e.metaKey){S.sel.has(id)?S.sel.delete(id):S.sel.add(id)}else if(!S.sel.has(id)){S.sel.clear();S.sel.add(id)}
     draw();renderSide();if(S.sel.size&&S.tab!=='sel'&&window.innerWidth>760)showTab('sel');
     const its=[...S.sel].map(item).filter(i=>i&&!i.k);
-    if(canWrite&&its.length){act={t:'move',p0:p,its,orig:its.map(i=>[i.x,i.y]),before:snapshot(),moved:false};dragging=true}
+    let its2=its,before=snapshot(),copy=false,prevSel=null;
+    if(canWrite&&its.length&&e.altKey){prevSel=new Set(S.sel);its2=its.map(i=>({...clone(i),id:uid(),k:false}));plot().items.push(...its2);S.sel=new Set(its2.map(i=>i.id));copy=true;draw()}
+    if(canWrite&&its2.length){act={t:'move',p0:p,its:its2,orig:its2.map(i=>[i.x,i.y]),before,moved:false,copy,prevSel};dragging=true}
     return}
   if(!e.shiftKey&&S.sel.size){S.sel.clear();draw();renderSide()}
   act={t:'pan',c0:[e.clientX,e.clientY],v0:{...S.view}};
@@ -448,7 +455,8 @@ svg.addEventListener('pointermove',e=>{if(!act)return;
   if(act.t==='move'){const dx=p.x-act.p0.x,dy=p.y-act.p0.y;if(Math.abs(dx)+Math.abs(dy)>.05)act.moved=true;act.its.forEach((it,i)=>{it.x=sn(act.orig[i][0]+dx);it.y=sn(act.orig[i][1]+dy)});draw()}
   if(act.t==='rot'){let a=Math.atan2(p.y-act.it.y,p.x-act.it.x)*180/Math.PI+90;a=e.shiftKey?Math.round(a):Math.round(a/15)*15;act.it.r=((a%360)+360)%360;draw()}
 });
-const endAct=()=>{if(!act)return;const a=act;act=null;dragging=false;if(a.t==='move'&&a.moved||a.t==='rot'){commit(a.before);renderSide()}};
+const endAct=()=>{if(!act)return;const a=act;act=null;dragging=false;if(a.t==='move'&&a.copy&&!a.moved){const ids=new Set(a.its.map(i=>i.id));plot().items=plot().items.filter(i=>!ids.has(i.id));S.sel=a.prevSel;draw();renderSide();return}
+  if(a.t==='move'&&a.moved||a.t==='rot'){commit(a.before);renderSide();if(a.copy)toast(a.its.length>1?`Copied ${a.its.length} items`:'Copied')}};
 svg.addEventListener('pointerup',endAct);svg.addEventListener('pointercancel',endAct);
 svg.addEventListener('wheel',e=>{e.preventDefault();const p=ptr(e),k=Math.exp(e.deltaY*(e.ctrlKey?.01:.0015));zoom(k,p)},{passive:false});
 function zoom(k,p){const v=S.view,nw=Math.min(Math.max(v.w*k,6),300),f=nw/v.w;p=p||{x:v.x+v.w/2,y:v.y+v.h/2};S.view={x:p.x-(p.x-v.x)*f,y:p.y-(p.y-v.y)*f,w:nw,h:v.h*f};applyView()}
@@ -466,6 +474,8 @@ $('#wrap').addEventListener('drop',e=>{e.preventDefault();const id=e.dataTransfe
 document.addEventListener('keydown',e=>{
   if(e.target.closest('input,textarea,select'))return;const m=e.metaKey||e.ctrlKey;
   if(m&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?undoRedo(redo,hist):undoRedo(hist,redo);return}
+  if(m&&e.key.toLowerCase()==='v'){if(canWrite&&plot()){e.preventDefault();pasteItems()}return}
+  if(m&&(e.key.toLowerCase()==='c'||e.key.toLowerCase()==='x')&&S.sel.size){e.preventDefault();copySel();if(e.key.toLowerCase()==='x'&&canWrite)delSel();return}
   if(!canWrite||!S.sel.size)return;const its=[...S.sel].map(item).filter(i=>i&&!i.k);
   if(e.key==='Backspace'||e.key==='Delete'){e.preventDefault();delSel();return}
   if(m&&e.key.toLowerCase()==='d'){e.preventDefault();dupSel();return}
@@ -473,6 +483,15 @@ document.addEventListener('keydown',e=>{
   const st=e.shiftKey?1:.25,mv={ArrowLeft:[-st,0],ArrowRight:[st,0],ArrowUp:[0,-st],ArrowDown:[0,st]}[e.key];
   if(mv){e.preventDefault();change(()=>its.forEach(i=>{i.x=+(i.x+mv[0]).toFixed(3);i.y=+(i.y+mv[1]).toFixed(3)}));renderSide()}
 });
+const CB=LK+'.clip';let clipN=0;
+function copySel(){const its=[...S.sel].map(item).filter(Boolean).map(i=>{const c=clone(i);delete c.id;return c});if(!its.length)return;
+  try{localStorage.setItem(CB,JSON.stringify({from:S.cur,its}))}catch(e){}clipN=0;toast(its.length>1?`Copied ${its.length} items. ⌘V pastes.`:'Copied. ⌘V pastes.')}
+function pasteItems(){let c;try{c=JSON.parse(localStorage.getItem(CB)||'null')}catch(e){}if(!c||!c.its?.length){toast('Nothing copied yet. Select items and press ⌘C.');return}
+  const off=c.from===S.cur?++clipN:0,n=c.its.map(i=>({...clone(i),id:uid(),x:+(i.x+off).toFixed(2),y:+(i.y+off).toFixed(2),k:false}));
+  change(()=>{plot().items.push(...n);S.sel=new Set(n.map(i=>i.id))});renderSide();if(window.innerWidth>760)showTab('sel')}
+document.addEventListener('keydown',e=>{if(e.key==='Alt')document.body.classList.add('alt')});
+document.addEventListener('keyup',e=>{if(e.key==='Alt')document.body.classList.remove('alt')});
+window.addEventListener('blur',()=>document.body.classList.remove('alt'));
 function delSel(){change(()=>{plot().items=plot().items.filter(i=>!S.sel.has(i.id)||i.k)});S.sel.clear();draw();renderSide()}
 function dupSel(){const n=[];change(()=>{for(const id of S.sel){const i=item(id);if(i){const c={...clone(i),id:uid(),x:i.x+1,y:i.y+1,k:false};n.push(c);plot().items.push(c)}}S.sel=new Set(n.map(c=>c.id))});renderSide()}
 
@@ -588,10 +607,12 @@ function open(id){if(document.activeElement===$('#pName'))$('#pName').blur();S.c
 /* ---------- templates ---------- */
 const T={
  worship:['Worship Center (Nightwatch)','Your stage as Nightwatch draws it',[["partition",23.6,23.4,-29,"Partition SR"],["partition",41.1,23.2,0,"Partition C"],["partition",56.7,24.5,36,"Partition SL"],["grand",41.5,27.4,-90,"Piano"],["nord88",32.5,30.6,0,"Nord 2 \u00b7 Piano 5"],["organ",47.9,28.3,90,"B3 \u00b7 Nord C2D"],["laptop",53.4,28.7,0,"Playback"],["nord88",57.0,28.3,36,"Nord 1 \u00b7 Stage 4"],["eg",22.9,26.6,0,"EG 2"],["eg",26.7,24.5,0,"EG 1"],["booth",73.6,22.2,-64,"Drum booth"],["drums",73.6,22.2,-64,"Drums"],["bass",70.3,30.2,0,"Bass"],["timp",3.6,27.1,0,"Timpani"],["timp",3.6,30.9,0,"Timpani"],["perc",7.5,29.0,0,"Chimes \u00b7 bells"],["podium",39.8,44.7,0,"Pulpit"],["stool",30.3,38.3],["stool",32.3,38.3],["stool",34.3,38.3],["stool",45.3,38.3],["stool",47.3,38.3],["stool",49.3,38.3],["vox",46.3,48.7,0,"Worship leader"],["vox",12.1,43.0,0,"Red"],["vox",20.9,46.4,0,"White"],["vox",26.9,48.7,0,"Blue"],["vox",52.7,48.7,0,"Green"],["vox",58.7,46.4,0,"Yellow"],["vox",67.5,43.0,0,"Orange"],["wedge",34.0,51.7,180,""],["wedge",45.6,51.7,180,""],["wedge",12.8,45.2,188,""],["wedge",66.8,45.2,172,""],["cl",9.11,19.22,-26,"Bass cl"],["vn2",11.21,18.19,-26,""],["vn2",13.3,17.17,-26,""],["vn2",15.4,16.14,-26,""],["vn2",17.49,15.11,-26,""],["vn2",19.59,14.08,-26,""],["vn2",21.68,13.05,-26,""],["vn1",10.65,23.67,-26,""],["vn1",12.74,22.64,-26,""],["vn1",14.84,21.61,-26,""],["vn1",16.93,20.58,-26,""],["vn1",19.02,19.56,-26,""],["vn1",21.12,18.53,-26,""],["vn1",23.21,17.5,-26,""],["hn",25.13,12.17],["hn",28.8,12.17],["hn",32.47,12.17],["hn",36.13,12.17],["hn",39.8,12.17],["hn",43.47,12.17],["hn",47.13,12.17],["hn",50.8,12.17],["hn",54.47,12.17],["cl",26.97,15.0],["cl",30.63,15.0],["cl",34.3,15.0],["cl",37.97,15.0],["cl",41.63,15.0],["cl",45.3,15.0],["cl",48.97,15.0],["cl",52.63,15.0],["fl",26.97,17.83],["fl",30.63,17.83],["fl",34.3,17.83],["fl",37.97,17.83],["fl",41.63,17.83],["fl",45.3,17.83],["fl",48.97,17.83],["fl",52.63,17.83],["tb",57.92,13.05,26,""],["tb",60.01,14.08,26,""],["tb",62.11,15.11,26,""],["tb",64.2,16.14,26,""],["tb",66.3,17.17,26,""],["tb",68.39,18.19,26,""],["tu",70.49,19.22,26,""],["tp",56.39,17.5,26,"Flugel"],["tp",58.48,18.53,26,"Flugel"],["tp",60.58,19.56,26,""],["tp",62.67,20.58,26,""],["tp",64.76,21.61,26,""],["tp",66.86,22.64,26,""],["tp",68.95,23.67,26,""]],{abs:1,event:'sunday'}],
+ wchoir:null,
  sunday:['Sunday worship','Full band, three vocals',[['r88',24,5],['drums',24,5.2],['shield',24,5.4],['bass',17,8,0,'Bass'],['bamp',17,5.8],['eg',31,8,0,'EG'],['gamp',31,5.8],['grand',8.5,9,90,'Piano'],['nord88',38,9],['keysp',38,7.6],['ag',24,13.5,0,'Lead · AG'],['vox',19,14.5,0,'Vox 2'],['vox',29,14.5,0,'Vox 3'],['wedge',24,17,180],['wedge',19,18,180],['wedge',29,18,180],['podium',24,25.5,0,'Pulpit (sermon)']]],
  christmas:['Christmas','Band, choir and strings & brass',[['choir',16,2.4],['choir',24,2.4],['choir',32,2.4],['r88',24,9.5],['drums',24,9.7],['shield',24,9.9],['grand',7,11,90],['bass',18.5,12],['eg',29.5,12],['vn1',36,12],['vn1',38.8,12],['vn2',36,15.5],['va',38.8,15.5],['vc',41.8,14],['tp',8,16],['tp',10.8,16],['hn',13.6,16],['cond',24,21.5,180,'Conductor'],['ag',24,17,0,'Worship leader'],['vox',19,17.5],['vox',29,17.5],['tree',3.5,4],['tree',44.5,4]]],
  easter:['Easter','Band, brass and cross',[['cross',24,0.8],['r88',24,6],['drums',24,6.2],['shield',24,6.4],['grand',8.5,10,90],['bass',17,9],['eg',31,9],['nord88',38,10],['keysp',38,8.6],['tp',35,15],['tp',37.8,15],['tb',40.8,15],['ag',24,14.5,0,'Lead · AG'],['vox',19,15.5],['vox',29,15.5],['plant',4,20],['plant',44,20],['plant',18,23.5],['plant',30,23.5]]],
  blank:['Blank stage','Start from nothing',[]]};
+T.wchoir=['Worship Center + choir risers','StageRight 7-section riser arc in front of the loft, no orchestra on stage',[...T.worship[2].filter(i=>!['vn1','vn2','cl','hn','fl','tb','tu','tp','partition'].includes(i[0])),['rarc',39.8,16.74,0,'Choir risers']],{abs:1,event:'christmas'}];
 $('#tpls').innerHTML=Object.entries(T).map(([k,[n,d]])=>`<button class="tpl" data-t="${k}"><b>${n}</b><span>${d}</span></button>`).join('');
 $('#tpls').onclick=e=>{const b=e.target.closest('[data-t]');if(b)newPlot(b.dataset.t)};
 function newPlot(t){if(!canWrite)return;const[n,,its,opt={}]=T[t];const id=uid(),b=S.stage.box;let sx=S.stage.w/48,sy=(S.stage.d+S.stage.apron)/30,ox=0,oy=0;
@@ -644,7 +665,7 @@ document.addEventListener('change',e=>{if(e.target.classList?.contains('openFile
 
 
 /* ---------- app updates ---------- */
-const APP_VERSION='1.4.1',REPO='connorduckett/stage-map',RAW='https://raw.githubusercontent.com/'+REPO+'/main/',REPO_URL='https://github.com/'+REPO;
+const APP_VERSION='1.5.0',REPO='connorduckett/stage-map',RAW='https://raw.githubusercontent.com/'+REPO+'/main/',REPO_URL='https://github.com/'+REPO;
 const ONLINE=!!window.claude?.use;
 const UK='stageplot.updates';
 const newer=(a,b)=>{const x=String(a).split('.').map(n=>parseInt(n)||0),y=String(b).split('.').map(n=>parseInt(n)||0);for(let i=0;i<3;i++)if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);return false};

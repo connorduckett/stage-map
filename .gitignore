@@ -8,3 +8,6 @@ build/
 dist/
 release/
 *.spec
+
+# reference documents (not for the public repo)
+*.pdf
