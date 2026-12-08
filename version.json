@@ -1,8 +1,8 @@
 {
-  "version": "1.6.0",
+  "version": "1.7.0",
   "date": "2026-12-07",
   "notes": [
-    "Update now downloads and installs the new version and restarts Stage Map by itself",
-    "After this update, you won’t need to download zips by hand again"
+    "Worship Center stage corrected from a stage photo: the choir risers now fill most of the loft wall, as they do in real life",
+    "Your existing plots move onto the corrected stage automatically, once"
   ]
 }

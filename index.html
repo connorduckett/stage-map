@@ -297,7 +297,7 @@ const F=[
 const BUILT=Object.fromEntries(F.map(f=>[f.id,f]));
 
 /* ---------- state ---------- */
-const WC_STAGE={"w":79.6,"d":53,"apron":0,"name":"Worship Center","sample":false,"approx":true,"outline":[[0.0,18.0],[6.6,18.6],[23.1,10.5],[56.5,10.5],[73.0,18.6],[79.6,18.0],[79.6,38.7],[73.6,44.7],[61.5,45.8],[58.3,48.7],[56.8,53.0],[22.8,53.0],[21.3,48.7],[18.1,45.8],[6.0,44.7],[0.0,38.7]],"loft":{"front":[[6.6,18.6],[23.1,10.5],[56.5,10.5],[73.0,18.6]],"back":[[2.3,9.0],[20.8,0.0],[58.8,0.0],[77.3,9.0]],"tiers":5},"box":{"x":0,"y":10.5,"w":79.6,"h":42.5}},defStage=()=>JSON.parse(JSON.stringify(WC_STAGE));
+const WC_STAGE={"ver":2,"w":71.64,"d":53,"apron":0,"name":"Worship Center","sample":false,"approx":true,"outline":[[0.0,18.0],[10.82,18.6],[27.32,10.5],[44.32,10.5],[60.82,18.6],[71.64,18.0],[71.64,38.7],[66.24,44.7],[55.35,45.8],[52.47,48.7],[51.12,53.0],[20.52,53.0],[19.17,48.7],[16.29,45.8],[5.4,44.7],[0.0,38.7]],"loft":{"front":[[10.82,18.6],[27.32,10.5],[44.32,10.5],[60.82,18.6]],"back":[[6.52,9.0],[25.02,0.0],[46.62,0.0],[65.12,9.0]],"tiers":5},"box":{"x":0,"y":10.5,"w":71.64,"h":42.5}},defStage=()=>JSON.parse(JSON.stringify(WC_STAGE));
 const S={plots:{},figs:{},stage:defStage(),cur:null,sel:new Set(),view:null,snap:true,names:true,tab:'add',filter:'all',q:'',pq:''};
 let db=null,user=null,assets=null,downloads=null,me=null,canWrite=true,mode='local';
 const DESK=location.hash==='#desktop'||new URLSearchParams(location.search).has('desktop');let api=null,lib=null;const photoCache={},photoLoading=new Set();
@@ -483,6 +483,14 @@ document.addEventListener('keydown',e=>{
   const st=e.shiftKey?1:.25,mv={ArrowLeft:[-st,0],ArrowRight:[st,0],ArrowUp:[0,-st],ArrowDown:[0,st]}[e.key];
   if(mv){e.preventDefault();change(()=>its.forEach(i=>{i.x=+(i.x+mv[0]).toFixed(3);i.y=+(i.y+mv[1]).toFixed(3)}));renderSide()}
 });
+/* 1.7.0 corrected the Worship Center widths (from the stage photo and the 37' riser arc): move older plots across once */
+function migrateWC(){if(!S._stageReady||!S._plotsReady||!canWrite)return;
+  if(S.stage.outline&&!S.stage.ver){S.stage=defStage();write('settings/stage',clone(S.stage));fit();renderStageTab()}
+  const wc=!!(S.stage.outline&&S.stage.ver===2),mx=x=>+(35.82+(x-39.8)*.88).toFixed(2);let n=0;
+  for(const[id,p]of Object.entries(S.plots)){if(p.stageVer)continue;
+    if(wc){for(const it of p.items||[])it.x=mx(it.x);if(p.under)p.under.x=mx(p.under.x)}
+    p.stageVer=2;write('plots/'+id,clone(p));n++}
+  if(n&&wc){draw();toast(`Moved ${n} plot${n>1?'s':''} onto the corrected Worship Center stage`)}}
 const CB=LK+'.clip';let clipN=0;
 function copySel(){const its=[...S.sel].map(item).filter(Boolean).map(i=>{const c=clone(i);delete c.id;return c});if(!its.length)return;
   try{localStorage.setItem(CB,JSON.stringify({from:S.cur,its}))}catch(e){}clipN=0;toast(its.length>1?`Copied ${its.length} items. ⌘V pastes.`:'Copied. ⌘V pastes.')}
@@ -577,7 +585,7 @@ $('#copyList').onclick=async()=>{const p=plot();if(!p)return;const lines=[`${p.n
 
 function renderStageTab(){renderLib();const s=S.stage;for(const[k,v]of[['sW',s.w],['sD',s.d],['sA',s.apron]])if(document.activeElement!==$('#'+k))$('#'+k).value=fmt(v);if(document.activeElement!==$('#sN'))$('#sN').value=s.name||'';
   ['sW','sD','sA','sN'].forEach(k=>$('#'+k).disabled=!canWrite);
-  $('#sNote').innerHTML=s.outline?'<span class="est">Worship Center outline from Nightwatch. It’s approximate (traced from photos, not measured). Changing the width or depth replaces it with a plain rectangle.</span>':s.sample?'<span class="est">This is a placeholder size (48′ × 24′). Replace it with your measured stage.</span>':'<span class="ok">Measured stage size.</span>'}
+  $('#sNote').innerHTML=s.outline?'<span class="est">Worship Center outline from Nightwatch, with widths corrected from a stage photo against the 37′ choir riser arc. It’s approximate, not measured. Changing the width or depth replaces it with a plain rectangle.</span>':s.sample?'<span class="est">This is a placeholder size (48′ × 24′). Replace it with your measured stage.</span>':'<span class="ok">Measured stage size.</span>'}
 $('#sWC').onclick=()=>{S.stage=defStage();write('settings/stage',clone(S.stage));fit();draw();renderStageTab();toast('Worship Center outline in use')};
 $('#sSave').onclick=()=>{const w=parseLen($('#sW').value),d=parseLen($('#sD').value),a=parseLen($('#sA').value||'0');if(!(w>4&&d>4&&a>=0)){toast('Enter width, depth and apron like 48\' or 40\'6"');return}
   const o=S.stage;S.stage=o.outline&&Math.abs(w-o.w)<.01&&Math.abs(d-o.d)<.01&&Math.abs(a-o.apron)<.01?{...o,name:$('#sN').value.trim()}:{w,d,apron:a,name:$('#sN').value.trim(),sample:false};write('settings/stage',clone(S.stage));fit();draw();renderStageTab();toast('Stage size saved')};
@@ -606,18 +614,18 @@ function open(id){if(document.activeElement===$('#pName'))$('#pName').blur();S.c
 
 /* ---------- templates ---------- */
 const T={
- worship:['Worship Center (Nightwatch)','Your stage as Nightwatch draws it',[["partition",23.6,23.4,-29,"Partition SR"],["partition",41.1,23.2,0,"Partition C"],["partition",56.7,24.5,36,"Partition SL"],["grand",41.5,27.4,-90,"Piano"],["nord88",32.5,30.6,0,"Nord 2 \u00b7 Piano 5"],["organ",47.9,28.3,90,"B3 \u00b7 Nord C2D"],["laptop",53.4,28.7,0,"Playback"],["nord88",57.0,28.3,36,"Nord 1 \u00b7 Stage 4"],["eg",22.9,26.6,0,"EG 2"],["eg",26.7,24.5,0,"EG 1"],["booth",73.6,22.2,-64,"Drum booth"],["drums",73.6,22.2,-64,"Drums"],["bass",70.3,30.2,0,"Bass"],["timp",3.6,27.1,0,"Timpani"],["timp",3.6,30.9,0,"Timpani"],["perc",7.5,29.0,0,"Chimes \u00b7 bells"],["podium",39.8,44.7,0,"Pulpit"],["stool",30.3,38.3],["stool",32.3,38.3],["stool",34.3,38.3],["stool",45.3,38.3],["stool",47.3,38.3],["stool",49.3,38.3],["vox",46.3,48.7,0,"Worship leader"],["vox",12.1,43.0,0,"Red"],["vox",20.9,46.4,0,"White"],["vox",26.9,48.7,0,"Blue"],["vox",52.7,48.7,0,"Green"],["vox",58.7,46.4,0,"Yellow"],["vox",67.5,43.0,0,"Orange"],["wedge",34.0,51.7,180,""],["wedge",45.6,51.7,180,""],["wedge",12.8,45.2,188,""],["wedge",66.8,45.2,172,""],["cl",9.11,19.22,-26,"Bass cl"],["vn2",11.21,18.19,-26,""],["vn2",13.3,17.17,-26,""],["vn2",15.4,16.14,-26,""],["vn2",17.49,15.11,-26,""],["vn2",19.59,14.08,-26,""],["vn2",21.68,13.05,-26,""],["vn1",10.65,23.67,-26,""],["vn1",12.74,22.64,-26,""],["vn1",14.84,21.61,-26,""],["vn1",16.93,20.58,-26,""],["vn1",19.02,19.56,-26,""],["vn1",21.12,18.53,-26,""],["vn1",23.21,17.5,-26,""],["hn",25.13,12.17],["hn",28.8,12.17],["hn",32.47,12.17],["hn",36.13,12.17],["hn",39.8,12.17],["hn",43.47,12.17],["hn",47.13,12.17],["hn",50.8,12.17],["hn",54.47,12.17],["cl",26.97,15.0],["cl",30.63,15.0],["cl",34.3,15.0],["cl",37.97,15.0],["cl",41.63,15.0],["cl",45.3,15.0],["cl",48.97,15.0],["cl",52.63,15.0],["fl",26.97,17.83],["fl",30.63,17.83],["fl",34.3,17.83],["fl",37.97,17.83],["fl",41.63,17.83],["fl",45.3,17.83],["fl",48.97,17.83],["fl",52.63,17.83],["tb",57.92,13.05,26,""],["tb",60.01,14.08,26,""],["tb",62.11,15.11,26,""],["tb",64.2,16.14,26,""],["tb",66.3,17.17,26,""],["tb",68.39,18.19,26,""],["tu",70.49,19.22,26,""],["tp",56.39,17.5,26,"Flugel"],["tp",58.48,18.53,26,"Flugel"],["tp",60.58,19.56,26,""],["tp",62.67,20.58,26,""],["tp",64.76,21.61,26,""],["tp",66.86,22.64,26,""],["tp",68.95,23.67,26,""]],{abs:1,event:'sunday'}],
+ worship:['Worship Center','Band, keys, vocal spots, pulpit and orchestra rows',[["partition",21.56,23.4,-29,"Partition SR"],["partition",36.96,23.2,0,"Partition C"],["partition",50.69,24.5,36,"Partition SL"],["grand",37.32,27.4,-90,"Piano"],["nord88",29.4,30.6,0,"Nord 2 \u00b7 Piano 5"],["organ",42.95,28.3,90,"B3 \u00b7 Nord C2D"],["laptop",47.79,28.7,0,"Playback"],["nord88",50.96,28.3,36,"Nord 1 \u00b7 Stage 4"],["eg",20.95,26.6,0,"EG 2"],["eg",24.29,24.5,0,"EG 1"],["booth",65.56,22.2,-64,"Drum booth"],["drums",65.56,22.2,-64,"Drums"],["bass",62.66,30.2,0,"Bass"],["timp",3.96,27.1,0,"Timpani"],["timp",3.96,30.9,0,"Timpani"],["perc",7.4,29.0,0,"Chimes \u00b7 bells"],["podium",35.82,44.7,0,"Pulpit"],["stool",27.46,38.3],["stool",29.22,38.3],["stool",30.98,38.3],["stool",40.66,38.3],["stool",42.42,38.3],["stool",44.18,38.3],["vox",41.54,48.7,0,"Worship leader"],["vox",11.44,43.0,0,"Red"],["vox",19.19,46.4,0,"White"],["vox",24.47,48.7,0,"Blue"],["vox",47.17,48.7,0,"Green"],["vox",52.45,46.4,0,"Yellow"],["vox",60.2,43.0,0,"Orange"],["wedge",30.72,51.7,180,""],["wedge",40.92,51.7,180,""],["wedge",12.06,45.2,188,""],["wedge",59.58,45.2,172,""],["cl",13.33,19.22,-26,"Bass cl"],["vn2",15.43,18.19,-26,""],["vn2",17.52,17.17,-26,""],["vn2",19.62,16.14,-26,""],["vn2",21.71,15.11,-26,""],["vn2",23.81,14.08,-26,""],["vn2",25.9,13.05,-26,""],["vn1",14.87,23.67,-26,""],["vn1",16.96,22.64,-26,""],["vn1",19.06,21.61,-26,""],["vn1",21.15,20.58,-26,""],["vn1",23.24,19.56,-26,""],["vn1",25.34,18.53,-26,""],["vn1",27.43,17.5,-26,""],["hn",30.32,12.17],["hn",33.99,12.17],["hn",37.65,12.17],["hn",41.32,12.17],["cl",30.32,15.0],["cl",33.99,15.0],["cl",37.65,15.0],["cl",41.32,15.0],["fl",32.15,17.83],["fl",35.82,17.83],["fl",39.49,17.83],["tb",45.74,13.05,26,""],["tb",47.83,14.08,26,""],["tb",49.93,15.11,26,""],["tb",52.02,16.14,26,""],["tb",54.12,17.17,26,""],["tb",56.21,18.19,26,""],["tu",58.31,19.22,26,""],["tp",44.21,17.5,26,"Flugel"],["tp",46.3,18.53,26,"Flugel"],["tp",48.4,19.56,26,""],["tp",50.49,20.58,26,""],["tp",52.58,21.61,26,""],["tp",54.68,22.64,26,""],["tp",56.77,23.67,26,""]],{abs:1,event:'sunday'}],
  wchoir:null,
  sunday:['Sunday worship','Full band, three vocals',[['r88',24,5],['drums',24,5.2],['shield',24,5.4],['bass',17,8,0,'Bass'],['bamp',17,5.8],['eg',31,8,0,'EG'],['gamp',31,5.8],['grand',8.5,9,90,'Piano'],['nord88',38,9],['keysp',38,7.6],['ag',24,13.5,0,'Lead · AG'],['vox',19,14.5,0,'Vox 2'],['vox',29,14.5,0,'Vox 3'],['wedge',24,17,180],['wedge',19,18,180],['wedge',29,18,180],['podium',24,25.5,0,'Pulpit (sermon)']]],
  christmas:['Christmas','Band, choir and strings & brass',[['choir',16,2.4],['choir',24,2.4],['choir',32,2.4],['r88',24,9.5],['drums',24,9.7],['shield',24,9.9],['grand',7,11,90],['bass',18.5,12],['eg',29.5,12],['vn1',36,12],['vn1',38.8,12],['vn2',36,15.5],['va',38.8,15.5],['vc',41.8,14],['tp',8,16],['tp',10.8,16],['hn',13.6,16],['cond',24,21.5,180,'Conductor'],['ag',24,17,0,'Worship leader'],['vox',19,17.5],['vox',29,17.5],['tree',3.5,4],['tree',44.5,4]]],
  easter:['Easter','Band, brass and cross',[['cross',24,0.8],['r88',24,6],['drums',24,6.2],['shield',24,6.4],['grand',8.5,10,90],['bass',17,9],['eg',31,9],['nord88',38,10],['keysp',38,8.6],['tp',35,15],['tp',37.8,15],['tb',40.8,15],['ag',24,14.5,0,'Lead · AG'],['vox',19,15.5],['vox',29,15.5],['plant',4,20],['plant',44,20],['plant',18,23.5],['plant',30,23.5]]],
  blank:['Blank stage','Start from nothing',[]]};
-T.wchoir=['Worship Center + choir risers','StageRight 7-section riser arc in front of the loft, no orchestra on stage',[...T.worship[2].filter(i=>!['vn1','vn2','cl','hn','fl','tb','tu','tp','partition'].includes(i[0])),['rarc',39.8,16.74,0,'Choir risers']],{abs:1,event:'christmas'}];
+T.wchoir=['Worship Center + choir risers','StageRight 7-section riser arc in front of the loft, no orchestra on stage',[...T.worship[2].filter(i=>!['vn1','vn2','cl','hn','fl','tb','tu','tp','partition'].includes(i[0])),['rarc',35.82,16.74,0,'Choir risers']],{abs:1,event:'christmas'}];
 $('#tpls').innerHTML=Object.entries(T).map(([k,[n,d]])=>`<button class="tpl" data-t="${k}"><b>${n}</b><span>${d}</span></button>`).join('');
 $('#tpls').onclick=e=>{const b=e.target.closest('[data-t]');if(b)newPlot(b.dataset.t)};
 function newPlot(t){if(!canWrite)return;const[n,,its,opt={}]=T[t];const id=uid(),b=S.stage.box;let sx=S.stage.w/48,sy=(S.stage.d+S.stage.apron)/30,ox=0,oy=0;
   if(opt.abs){sx=sy=1}else if(b){sx=sy=Math.min(b.w/48,b.h/30);ox=b.x+(b.w-48*sx)/2;oy=b.y+(b.h-30*sy)/2}
-  S.plots[id]={name:n.replace(/ \(.*\)$/,'')+' '+new Date().getFullYear(),event:opt.event||(t==='blank'?'other':t),date:today(),notes:'',refs:[],under:null,createdAt:Date.now(),items:its.map(([f,x,y,r,l])=>({id:uid(),f,x:+(ox+x*sx).toFixed(2),y:+(oy+y*sy).toFixed(2),r:r||0,label:l||''}))};
+  S.plots[id]={stageVer:2,name:n.replace(/ \(.*\)$/,'')+' '+new Date().getFullYear(),event:opt.event||(t==='blank'?'other':t),date:today(),notes:'',refs:[],under:null,createdAt:Date.now(),items:its.map(([f,x,y,r,l])=>({id:uid(),f,x:+(ox+x*sx).toFixed(2),y:+(oy+y*sy).toFixed(2),r:r||0,label:l||''}))};
   open(id);savePlot();setTimeout(()=>{$('#pName').focus();$('#pName').select()},50)}
 $('#newPlot').onclick=()=>{S.cur=null;S.sel.clear();renderHead();renderList();draw();$('#plots').classList.remove('open')};
 $('#dupPlot').onclick=()=>{const p=plot();if(!p)return;const id=uid();S.plots[id]={...clone(p),name:p.name+' (copy)',createdAt:Date.now()};open(id);savePlot();toast('Duplicated. Rename it and change the date.')};
@@ -656,16 +664,17 @@ async function importFiles(files){if(!canWrite)return;let n=0,last=null,dropped=
       if(o.custom&&!S.figs[id]){const c={custom:true,name:String(o.name||'Custom figure').slice(0,80),cat:CATS[o.cat]?o.cat:'stage',shape:['rect','round','person'].includes(o.shape)?o.shape:'rect',w:+o.w||2,d:+o.d||2,measured:!!o.measured};S.figs[id]=c;write('figures/'+id,c)}}
     for(const p of j.plots){if(!p||!Array.isArray(p.items))continue;const id=uid();
       if((p.refs&&p.refs.length)||p.under)dropped=true;
-      S.plots[id]={name:String(p.name||'Imported plot').slice(0,120),event:EVENTS[p.event]?p.event:'other',date:/^\d{4}-\d{2}-\d{2}$/.test(p.date||'')?p.date:'',notes:String(p.notes||''),refs:[],under:null,createdAt:Date.now(),
+      S.plots[id]={...(p.stageVer?{stageVer:+p.stageVer||2}:{}),name:String(p.name||'Imported plot').slice(0,120),event:EVENTS[p.event]?p.event:'other',date:/^\d{4}-\d{2}-\d{2}$/.test(p.date||'')?p.date:'',notes:String(p.notes||''),refs:[],under:null,createdAt:Date.now(),
         items:p.items.filter(i=>i&&typeof i.f==='string').map(i=>({id:uid(),f:i.f,x:+i.x||0,y:+i.y||0,r:+i.r||0,label:String(i.label||'').slice(0,80),...(i.note?{note:String(i.note).slice(0,200)}:{}),...(i.k?{k:true}:{})}))};
       S.plots[id].updatedAt=Date.now();S.plots[id].updatedBy=me||null;lastEdit=Date.now();write('plots/'+id,clone(S.plots[id]));last=id;n++}}
+  migrateWC();
   if(last)open(last);renderFigs();
   toast(n?`Opened ${n} plot${n>1?'s':''}`+(dropped?'. Reference photos don’t travel with plot files.':'.')+(bad.length?` Skipped ${bad.join(', ')}.`:''):'That isn’t a stage plot file.')}
 document.addEventListener('change',e=>{if(e.target.classList?.contains('openFile')){const fs=[...e.target.files];e.target.value='';$('#plots').classList.remove('open');importFiles(fs)}});
 
 
 /* ---------- app updates ---------- */
-const APP_VERSION='1.6.0',REPO='connorduckett/stage-map',RAW='https://raw.githubusercontent.com/'+REPO+'/main/',REPO_URL='https://github.com/'+REPO;
+const APP_VERSION='1.7.0',REPO='connorduckett/stage-map',RAW='https://raw.githubusercontent.com/'+REPO+'/main/',REPO_URL='https://github.com/'+REPO;
 const ONLINE=!!window.claude?.use;
 const UK='stageplot.updates';
 const newer=(a,b)=>{const x=String(a).split('.').map(n=>parseInt(n)||0),y=String(b).split('.').map(n=>parseInt(n)||0);for(let i=0;i<3;i++)if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);return false};
@@ -744,6 +753,7 @@ async function deskPoll(){if(polling)return;polling=true;
     const busyF=Object.keys(Q).some(k=>k.startsWith('figures/')&&(Q[k].busy||Q[k].next));
     const fj=JSON.stringify(a.figures||{});if(!busyF&&fj!==lastFigs){lastFigs=fj;S.figs=clone(a.figures||{});renderFigs();draw()}
     const sj=JSON.stringify(a.stage||null);if(a.stage&&!(Q['settings/stage']?.busy)&&sj!==lastStage){lastStage=sj;S.stage=a.stage.w?{...a.stage}:{...S.stage,...a.stage};fit();draw();renderStageTab()}
+    S._stageReady=S._plotsReady=true;migrateWC();
     if(!pending())setStatus(lib?.shared?'Synced with shared folder':'Saved on this computer')}
   catch(e){setStatus('Can’t reach the plot folder')}
   polling=false}
@@ -777,7 +787,7 @@ function setRO(v){S._ro=v;canWrite=!v;document.body.classList.toggle('ro',v);ren
 function renderAll(){renderList();renderHead();renderFigs();draw();renderSide()}
 
 /* ---------- boot ---------- */
-loadLocal();if(S.cur&&!S.plots[S.cur])S.cur=null;renderAll();updUndo();setStatus('');renderUpd();if(!ONLINE&&!DESK&&U.auto)checkUpdates(false);
+loadLocal();S._stageReady=S._plotsReady=true;migrateWC();if(S.cur&&!S.plots[S.cur])S.cur=null;renderAll();updUndo();setStatus('');renderUpd();if(!ONLINE&&!DESK&&U.auto)checkUpdates(false);
 (async()=>{
   if(DESK)return bootDesk();
   if(!window.claude?.use){setStatus('Saved on this device only');return}
@@ -789,7 +799,7 @@ loadLocal();if(S.cur&&!S.plots[S.cur])S.cur=null;renderAll();updUndo();setStatus
   try{me=await user?.id()}catch(e){}
   try{const c=await user?.can('data.write');if(c===false)setRO(true)}catch(e){}
   let gotP=false;
-  db.collection('plots').onSnapshot(s=>{if(!s.metadata.fromCache){clearTimeout(to);gotP=true;if(!pending())setStatus('All changes saved')}
+  db.collection('plots').onSnapshot(s=>{if(!s.metadata.fromCache){clearTimeout(to);gotP=true;S._plotsReady=true;setTimeout(migrateWC,0);if(!pending())setStatus('All changes saved')}
     const seen=new Set();let curChanged=false,who=null;
     for(const d of s.docs){seen.add(d.id);const data=d.data();if(d.id===S.cur){const busy=dragging||pending()||Date.now()-lastEdit<2500;if(busy)continue;if(JSON.stringify(S.plots[d.id])!==JSON.stringify(data)){curChanged=true;who=data.updatedBy}}S.plots[d.id]=clone(data)}
     for(const id of Object.keys(S.plots))if(!seen.has(id)&&!(Q['plots/'+id]?.busy||Q['plots/'+id]?.next)&&!(id===S.cur&&Date.now()-lastEdit<2500))delete S.plots[id];
@@ -800,7 +810,7 @@ loadLocal();if(S.cur&&!S.plots[S.cur])S.cur=null;renderAll();updUndo();setStatus
     if(S.tab!=='sel')renderSide();
   },e=>{clearTimeout(to);setStatus('Couldn’t load shared plots')});
   db.collection('figures').onSnapshot(s=>{const n={};for(const d of s.docs)n[d.id]=d.data();S.figs=n;renderFigs();draw()},()=>{});
-  db.doc('settings/stage').onSnapshot(d=>{if(d.exists){{const v=d.data();S.stage=v.w?v:{...S.stage,...v}};fit();draw();renderStageTab()}},()=>{});
+  db.doc('settings/stage').onSnapshot(d=>{if(!d.metadata?.fromCache){S._stageReady=true;setTimeout(migrateWC,0)}if(d.exists){{const v=d.data();S.stage=v.w?v:{...S.stage,...v}};fit();draw();renderStageTab()}},()=>{});
 })();
 }
 </script>
