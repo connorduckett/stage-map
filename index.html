@@ -206,6 +206,7 @@ body.ro .edit-only{display:none!important}
       <div class="field"><label for="sA">Curved apron (front edge, beyond depth)</label><input class="inp" id="sA"></div>
       <div class="field"><label for="sN">Stage name</label><input class="inp" id="sN" placeholder="Main sanctuary"></div>
       <button class="btn k edit-only" id="sSave" style="width:100%">Save stage size</button>
+      <button class="btn edit-only" id="sWC" style="width:100%;margin-top:6px">Use Worship Center outline</button>
       <p class="hint" id="sNote" style="margin-top:10px"></p>
       <h3 class="h3" style="margin-top:16px">Shortcuts</h3>
       <p class="hint" style="margin:0">Arrows nudge 3″ (Shift: 1′) · R rotates 15° · ⌘D duplicates · Delete removes · Shift-click selects several · ⌘Z undo</p>
@@ -244,6 +245,7 @@ const F=[
 ['keysp','Keys player (seated)','keys',2,2,'person',{seat:1,short:'Keys'}],
 ['drums','Drum kit','band',6,5,'drums',{short:'Drums'}],
 ['shield','Drum shield','band',8,6,'shield',{short:'Shield'}],
+['booth','Drum booth (glass, D-shape)','band',7,5,'shield',{short:'Drum booth'}],
 ['eg','Electric guitar','band',2.5,2,'person',{inst:'gtr',short:'EG'}],
 ['ag','Acoustic guitar','band',2.5,2,'person',{inst:'gtr',short:'AG'}],
 ['bass','Bass guitar','band',2.8,2,'person',{inst:'bass',short:'Bass'}],
@@ -271,6 +273,7 @@ const F=[
 ['sbox','Stage box / snake','av',1.6,1.1,'rect',{short:'Stage box'}],
 ['cam','Camera on tripod','av',3,3,'cam',{short:'Camera'}],
 ['spk','Speaker on stand','av',1.6,1.6,'round',{short:'Speaker'}],
+['laptop','Laptop on stand','av',1.5,1.2,'rect',{short:'Laptop'}],
 ['led','LED wall / screen','av',12,1,'rect',{short:'Screen'}],
 ['r48','Riser 4′×8′','stage',8,4,'riser',{short:'Riser'}],
 ['r88','Riser 8′×8′','stage',8,8,'riser',{short:'Riser'}],
@@ -278,6 +281,7 @@ const F=[
 ['chair','Chair','stage',1.6,1.6,'chair',{short:'Chair'}],
 ['stool','Stool','stage',1.3,1.3,'round',{short:'Stool'}],
 ['table','Table (6′)','stage',6,2.5,'rect',{short:'Table'}],
+['partition','Walnut partition (9′, stone ends)','stage',9,1.08,'counter',{short:'Partition'}],
 ['comm','Communion table','stage',6,3,'rect',{short:'Communion'}],
 ['tree','Christmas tree','stage',6,6,'tree',{short:'Tree'}],
 ['cross','Cross','stage',4,1,'rect',{short:'Cross'}],
@@ -289,7 +293,8 @@ const F=[
 const BUILT=Object.fromEntries(F.map(f=>[f.id,f]));
 
 /* ---------- state ---------- */
-const S={plots:{},figs:{},stage:{w:48,d:24,apron:6,name:'',sample:true},cur:null,sel:new Set(),view:null,snap:true,names:true,tab:'add',filter:'all',q:'',pq:''};
+const WC_STAGE={"w":79.6,"d":53,"apron":0,"name":"Worship Center","sample":false,"approx":true,"outline":[[0.0,18.0],[6.6,18.6],[23.1,10.5],[56.5,10.5],[73.0,18.6],[79.6,18.0],[79.6,38.7],[73.6,44.7],[61.5,45.8],[58.3,48.7],[56.8,53.0],[22.8,53.0],[21.3,48.7],[18.1,45.8],[6.0,44.7],[0.0,38.7]],"loft":{"front":[[6.6,18.6],[23.1,10.5],[56.5,10.5],[73.0,18.6]],"back":[[2.3,9.0],[20.8,0.0],[58.8,0.0],[77.3,9.0]],"tiers":5},"box":{"x":0,"y":10.5,"w":79.6,"h":42.5}},defStage=()=>JSON.parse(JSON.stringify(WC_STAGE));
+const S={plots:{},figs:{},stage:defStage(),cur:null,sel:new Set(),view:null,snap:true,names:true,tab:'add',filter:'all',q:'',pq:''};
 let db=null,user=null,assets=null,downloads=null,me=null,canWrite=true,mode='local';
 const DESK=location.hash==='#desktop'||new URLSearchParams(location.search).has('desktop');let api=null,lib=null;const photoCache={},photoLoading=new Set();
 let hist=[],redo=[],lastEdit=0,dragging=false,saveTimer=null;
@@ -300,7 +305,7 @@ const plot=()=>S.plots[S.cur];
 
 /* ---------- local store ---------- */
 const LK='stageplot.v1';
-const loadLocal=()=>{try{const j=JSON.parse(localStorage.getItem(LK)||'{}');Object.assign(S.plots,j.plots||{});Object.assign(S.figs,j.figs||{});if(j.stage)S.stage=j.stage}catch(e){}};
+const loadLocal=()=>{try{const j=JSON.parse(localStorage.getItem(LK)||'{}');Object.assign(S.plots,j.plots||{});Object.assign(S.figs,j.figs||{});if(j.stage&&!j.stage.sample)S.stage=j.stage}catch(e){}};
 const saveLocal=()=>{try{localStorage.setItem(LK,JSON.stringify({plots:S.plots,figs:S.figs,stage:S.stage}))}catch(e){}};
 try{S.cur=localStorage.getItem(LK+'.cur')}catch(e){}
 
@@ -369,6 +374,7 @@ function shape(f,P){
   case 'micstand':return C(0,0,w*.32,W)+`<line x1="0" y1="0" x2="${w*.1}" y2="${-y}" ${L2}/>`+C(w*.1,-y,.13);
   case 'mstand':return R(x,y,w,d*.25,.04)+`<line x1="0" y1="${y+d*.25}" x2="0" y2="${-y}" ${L}/>`;
   case 'chair':return R(x,y+d*.18,w,d*.82,.15)+R(x,y,w,d*.22,.08);
+  case 'counter':{const e=Math.min(d,1.08);return R(x+e,-d*.38,w-2*e,d*.76,.04)+R(x,-e/2,e,e,.05,W)+R(-x-e,-e/2,e,e,.05,W)}
   case 'round':return C(0,0,Math.min(w,d)/2);
   case 'tree':{const r=Math.min(w,d)/2;return C(0,0,r)+Array.from({length:8},(_,i)=>{const a=i*Math.PI/4;return `<line x1="0" y1="0" x2="${(Math.cos(a)*r*.85).toFixed(2)}" y2="${(Math.sin(a)*r*.85).toFixed(2)}" ${L}/>`}).join('')+C(0,0,r*.18,W)}
   case 'plant':{const r=Math.min(w,d)/2;return C(-r*.35,-r*.2,r*.5)+C(r*.35,-r*.2,r*.5)+C(0,r*.35,r*.5)}
@@ -383,9 +389,12 @@ const LIVE={paper:'var(--paper)',ink:'var(--ink)',muted:'var(--muted)',floor:'va
 const PRINT={paper:'#ffffff',ink:'#16181d',muted:'#646a75',floor:'#fbfbf9',grid:'#e6e8ec',grid2:'#cfd3d9',bg:'#ffffff',sel:'#ff2f7d'};
 function stageMarkup(P,opt={}){
   const {w:W,d:D,apron:A}=S.stage,p=plot();let o='';
-  const edge=`M0,0 H${W} V${D} Q${W/2},${D+2*A} 0,${D} Z`;
-  o+=`<defs><clipPath id="clipF"><path d="${edge}"/></clipPath></defs>`;
+  const pl=a=>'M'+a.map(q=>q.join(',')).join(' L'),ol=S.stage.outline,lf=S.stage.loft;
+  const edge=ol?pl(ol)+' Z':`M0,0 H${W} V${D} Q${W/2},${D+2*A} 0,${D} Z`,lp=lf?pl([...lf.front,...[...lf.back].reverse()])+' Z':'';
+  o+=`<defs><clipPath id="clipF"><path d="${edge}"/>${lp?`<path d="${lp}"/>`:''}</clipPath></defs>`;
   o+=`<path d="${edge}" fill="${P.floor}"/>`;
+  if(lf){o+=`<path d="${lp}" fill="${P.floor}"/><path d="${lp}" fill="${P.muted}" fill-opacity=".08"/>`;for(let k=1;k<(lf.tiers||5);k++){const t=k/(lf.tiers||5);o+=`<path d="${pl(lf.front.map((q,i)=>[+(q[0]+(lf.back[i][0]-q[0])*t).toFixed(2),+(q[1]+(lf.back[i][1]-q[1])*t).toFixed(2)]))}" fill="none" stroke="${P.muted}" stroke-width=".06" stroke-opacity=".6"/>`}
+    o+=`<path d="${lp}" fill="none" stroke="${P.ink}" stroke-width=".1"/><path d="${pl(lf.front)}" fill="none" stroke="#4aa3d8" stroke-width=".22"/>`;const c=lf.back.reduce((a,q)=>a+q[0],0)/lf.back.length,cy=(lf.front[1][1]+lf.back[1][1])/2;o+=`<text x="${c}" y="${cy}" font-size="1.1" text-anchor="middle" dominant-baseline="central" fill="${P.muted}" font-weight="600">Choir loft</text>`}
   const uh=p&&p.under&&p.under.show!==false?(opt.underHref||blobSrc(p.under.id)):'';if(uh){const u=p.under;o+=`<image href="${esc(uh)}" x="${u.x}" y="${u.y}" width="${u.w}" height="${u.w*(u.ar||.75)}" opacity="${u.op??.5}" preserveAspectRatio="none"/>`}
   let g='';for(let i=1;i<W;i++)g+=`<line x1="${i}" y1="0" x2="${i}" y2="${D+A}" stroke="${i%4?P.grid:P.grid2}" stroke-width="${i%4?.03:.05}"/>`;
   for(let j=1;j<D+A;j++)g+=`<line x1="0" y1="${j}" x2="${W}" y2="${j}" stroke="${j%4?P.grid:P.grid2}" stroke-width="${j%4?.03:.05}"/>`;
@@ -547,9 +556,10 @@ $('#copyList').onclick=async()=>{const p=plot();if(!p)return;const lines=[`${p.n
 
 function renderStageTab(){renderLib();const s=S.stage;for(const[k,v]of[['sW',s.w],['sD',s.d],['sA',s.apron]])if(document.activeElement!==$('#'+k))$('#'+k).value=fmt(v);if(document.activeElement!==$('#sN'))$('#sN').value=s.name||'';
   ['sW','sD','sA','sN'].forEach(k=>$('#'+k).disabled=!canWrite);
-  $('#sNote').innerHTML=s.sample?'<span class="est">This is a placeholder size (48′ × 24′). Replace it with your measured stage.</span>':'<span class="ok">Measured stage size.</span>'}
+  $('#sNote').innerHTML=s.outline?'<span class="est">Worship Center outline from Nightwatch. It’s approximate (traced from photos, not measured). Changing the width or depth replaces it with a plain rectangle.</span>':s.sample?'<span class="est">This is a placeholder size (48′ × 24′). Replace it with your measured stage.</span>':'<span class="ok">Measured stage size.</span>'}
+$('#sWC').onclick=()=>{S.stage=defStage();write('settings/stage',clone(S.stage));fit();draw();renderStageTab();toast('Worship Center outline in use')};
 $('#sSave').onclick=()=>{const w=parseLen($('#sW').value),d=parseLen($('#sD').value),a=parseLen($('#sA').value||'0');if(!(w>4&&d>4&&a>=0)){toast('Enter width, depth and apron like 48\' or 40\'6"');return}
-  S.stage={w,d,apron:a,name:$('#sN').value.trim(),sample:false};write('settings/stage',clone(S.stage));fit();draw();renderStageTab();toast('Stage size saved')};
+  const o=S.stage;S.stage=o.outline&&Math.abs(w-o.w)<.01&&Math.abs(d-o.d)<.01&&Math.abs(a-o.apron)<.01?{...o,name:$('#sN').value.trim()}:{w,d,apron:a,name:$('#sN').value.trim(),sample:false};write('settings/stage',clone(S.stage));fit();draw();renderStageTab();toast('Stage size saved')};
 
 function renderSide(){if(S.tab==='sel')renderSel();if(S.tab==='plot')renderPlotTab();if(S.tab==='stage')renderStageTab();const n=S.sel.size;$('#tSel').textContent=n>1?`Selected ${n}`:'Selected'}
 
@@ -575,14 +585,16 @@ function open(id){if(document.activeElement===$('#pName'))$('#pName').blur();S.c
 
 /* ---------- templates ---------- */
 const T={
+ worship:['Worship Center (Nightwatch)','Your stage as Nightwatch draws it',[["partition",23.6,23.4,-29,"Partition SR"],["partition",41.1,23.2,0,"Partition C"],["partition",56.7,24.5,36,"Partition SL"],["grand",41.5,27.4,-90,"Piano"],["nord88",32.5,30.6,0,"Nord 2 \u00b7 Piano 5"],["organ",47.9,28.3,90,"B3 \u00b7 Nord C2D"],["laptop",53.4,28.7,0,"Playback"],["nord88",57.0,28.3,36,"Nord 1 \u00b7 Stage 4"],["eg",22.9,26.6,0,"EG 2"],["eg",26.7,24.5,0,"EG 1"],["booth",73.6,22.2,-64,"Drum booth"],["drums",73.6,22.2,-64,"Drums"],["bass",70.3,30.2,0,"Bass"],["timp",3.6,27.1,0,"Timpani"],["timp",3.6,30.9,0,"Timpani"],["perc",7.5,29.0,0,"Chimes \u00b7 bells"],["podium",39.8,44.7,0,"Pulpit"],["stool",30.3,38.3],["stool",32.3,38.3],["stool",34.3,38.3],["stool",45.3,38.3],["stool",47.3,38.3],["stool",49.3,38.3],["vox",46.3,48.7,0,"Worship leader"],["vox",12.1,43.0,0,"Red"],["vox",20.9,46.4,0,"White"],["vox",26.9,48.7,0,"Blue"],["vox",52.7,48.7,0,"Green"],["vox",58.7,46.4,0,"Yellow"],["vox",67.5,43.0,0,"Orange"],["wedge",34.0,51.7,180,""],["wedge",45.6,51.7,180,""],["wedge",12.8,45.2,188,""],["wedge",66.8,45.2,172,""],["cl",9.11,19.22,-26,"Bass cl"],["vn2",11.21,18.19,-26,""],["vn2",13.3,17.17,-26,""],["vn2",15.4,16.14,-26,""],["vn2",17.49,15.11,-26,""],["vn2",19.59,14.08,-26,""],["vn2",21.68,13.05,-26,""],["vn1",10.65,23.67,-26,""],["vn1",12.74,22.64,-26,""],["vn1",14.84,21.61,-26,""],["vn1",16.93,20.58,-26,""],["vn1",19.02,19.56,-26,""],["vn1",21.12,18.53,-26,""],["vn1",23.21,17.5,-26,""],["hn",25.13,12.17],["hn",28.8,12.17],["hn",32.47,12.17],["hn",36.13,12.17],["hn",39.8,12.17],["hn",43.47,12.17],["hn",47.13,12.17],["hn",50.8,12.17],["hn",54.47,12.17],["cl",26.97,15.0],["cl",30.63,15.0],["cl",34.3,15.0],["cl",37.97,15.0],["cl",41.63,15.0],["cl",45.3,15.0],["cl",48.97,15.0],["cl",52.63,15.0],["fl",26.97,17.83],["fl",30.63,17.83],["fl",34.3,17.83],["fl",37.97,17.83],["fl",41.63,17.83],["fl",45.3,17.83],["fl",48.97,17.83],["fl",52.63,17.83],["tb",57.92,13.05,26,""],["tb",60.01,14.08,26,""],["tb",62.11,15.11,26,""],["tb",64.2,16.14,26,""],["tb",66.3,17.17,26,""],["tb",68.39,18.19,26,""],["tu",70.49,19.22,26,""],["tp",56.39,17.5,26,"Flugel"],["tp",58.48,18.53,26,"Flugel"],["tp",60.58,19.56,26,""],["tp",62.67,20.58,26,""],["tp",64.76,21.61,26,""],["tp",66.86,22.64,26,""],["tp",68.95,23.67,26,""]],{abs:1,event:'sunday'}],
  sunday:['Sunday worship','Full band, three vocals',[['r88',24,5],['drums',24,5.2],['shield',24,5.4],['bass',17,8,0,'Bass'],['bamp',17,5.8],['eg',31,8,0,'EG'],['gamp',31,5.8],['grand',8.5,9,90,'Piano'],['nord88',38,9],['keysp',38,7.6],['ag',24,13.5,0,'Lead · AG'],['vox',19,14.5,0,'Vox 2'],['vox',29,14.5,0,'Vox 3'],['wedge',24,17,180],['wedge',19,18,180],['wedge',29,18,180],['podium',24,25.5,0,'Pulpit (sermon)']]],
  christmas:['Christmas','Band, choir and strings & brass',[['choir',16,2.4],['choir',24,2.4],['choir',32,2.4],['r88',24,9.5],['drums',24,9.7],['shield',24,9.9],['grand',7,11,90],['bass',18.5,12],['eg',29.5,12],['vn1',36,12],['vn1',38.8,12],['vn2',36,15.5],['va',38.8,15.5],['vc',41.8,14],['tp',8,16],['tp',10.8,16],['hn',13.6,16],['cond',24,21.5,180,'Conductor'],['ag',24,17,0,'Worship leader'],['vox',19,17.5],['vox',29,17.5],['tree',3.5,4],['tree',44.5,4]]],
  easter:['Easter','Band, brass and cross',[['cross',24,0.8],['r88',24,6],['drums',24,6.2],['shield',24,6.4],['grand',8.5,10,90],['bass',17,9],['eg',31,9],['nord88',38,10],['keysp',38,8.6],['tp',35,15],['tp',37.8,15],['tb',40.8,15],['ag',24,14.5,0,'Lead · AG'],['vox',19,15.5],['vox',29,15.5],['plant',4,20],['plant',44,20],['plant',18,23.5],['plant',30,23.5]]],
  blank:['Blank stage','Start from nothing',[]]};
 $('#tpls').innerHTML=Object.entries(T).map(([k,[n,d]])=>`<button class="tpl" data-t="${k}"><b>${n}</b><span>${d}</span></button>`).join('');
 $('#tpls').onclick=e=>{const b=e.target.closest('[data-t]');if(b)newPlot(b.dataset.t)};
-function newPlot(t){if(!canWrite)return;const[n,,its]=T[t];const id=uid(),sx=S.stage.w/48,sy=(S.stage.d+S.stage.apron)/30;
-  S.plots[id]={name:n+' '+new Date().getFullYear(),event:t==='blank'?'other':t,date:today(),notes:'',refs:[],under:null,createdAt:Date.now(),items:its.map(([f,x,y,r,l])=>({id:uid(),f,x:+(x*sx).toFixed(2),y:+(y*sy).toFixed(2),r:r||0,label:l||''}))};
+function newPlot(t){if(!canWrite)return;const[n,,its,opt={}]=T[t];const id=uid(),b=S.stage.box;let sx=S.stage.w/48,sy=(S.stage.d+S.stage.apron)/30,ox=0,oy=0;
+  if(opt.abs){sx=sy=1}else if(b){sx=sy=Math.min(b.w/48,b.h/30);ox=b.x+(b.w-48*sx)/2;oy=b.y+(b.h-30*sy)/2}
+  S.plots[id]={name:n.replace(/ \(.*\)$/,'')+' '+new Date().getFullYear(),event:opt.event||(t==='blank'?'other':t),date:today(),notes:'',refs:[],under:null,createdAt:Date.now(),items:its.map(([f,x,y,r,l])=>({id:uid(),f,x:+(ox+x*sx).toFixed(2),y:+(oy+y*sy).toFixed(2),r:r||0,label:l||''}))};
   open(id);savePlot();setTimeout(()=>{$('#pName').focus();$('#pName').select()},50)}
 $('#newPlot').onclick=()=>{S.cur=null;S.sel.clear();renderHead();renderList();draw();$('#plots').classList.remove('open')};
 $('#dupPlot').onclick=()=>{const p=plot();if(!p)return;const id=uid();S.plots[id]={...clone(p),name:p.name+' (copy)',createdAt:Date.now()};open(id);savePlot();toast('Duplicated. Rename it and change the date.')};
@@ -630,7 +642,7 @@ document.addEventListener('change',e=>{if(e.target.classList?.contains('openFile
 
 
 /* ---------- app updates ---------- */
-const APP_VERSION='1.3.0',REPO='connorduckett/stage-map',RAW='https://raw.githubusercontent.com/'+REPO+'/main/',REPO_URL='https://github.com/'+REPO;
+const APP_VERSION='1.4.0',REPO='connorduckett/stage-map',RAW='https://raw.githubusercontent.com/'+REPO+'/main/',REPO_URL='https://github.com/'+REPO;
 const ONLINE=!!window.claude?.use;
 const UK='stageplot.updates';
 const newer=(a,b)=>{const x=String(a).split('.').map(n=>parseInt(n)||0),y=String(b).split('.').map(n=>parseInt(n)||0);for(let i=0;i<3;i++)if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);return false};
@@ -693,7 +705,7 @@ async function deskPoll(){if(polling)return;polling=true;
     renderList();renderHead();if(!dragging)draw();if(r.curChanged)toast('This plot was updated from the shared folder');if(S.tab!=='sel'&&S.tab!=='stage')renderSide()}
     const busyF=Object.keys(Q).some(k=>k.startsWith('figures/')&&(Q[k].busy||Q[k].next));
     const fj=JSON.stringify(a.figures||{});if(!busyF&&fj!==lastFigs){lastFigs=fj;S.figs=clone(a.figures||{});renderFigs();draw()}
-    const sj=JSON.stringify(a.stage||null);if(a.stage&&!(Q['settings/stage']?.busy)&&sj!==lastStage){lastStage=sj;S.stage={...S.stage,...a.stage};fit();draw();renderStageTab()}
+    const sj=JSON.stringify(a.stage||null);if(a.stage&&!(Q['settings/stage']?.busy)&&sj!==lastStage){lastStage=sj;S.stage=a.stage.w?{...a.stage}:{...S.stage,...a.stage};fit();draw();renderStageTab()}
     if(!pending())setStatus(lib?.shared?'Synced with shared folder':'Saved on this computer')}
   catch(e){setStatus('Can’t reach the plot folder')}
   polling=false}
@@ -704,7 +716,7 @@ function renderLib(){const el=$('#libBox');if(!lib){el.hidden=true;return}el.hid
    ${lib.shared?'<button class="btn" id="libLocal" style="width:100%;margin-top:8px">Stop sharing (use this computer only)</button>':''}
    <p class="hint" style="margin-bottom:16px">If two people change the same plot at the same moment, the last save wins.</p>`;
   $('#libPath').textContent=lib.folder}
-async function switchLib(res){if(!res)return;lib=res.info||res;S.plots={};S.figs={};S.cur=null;lastFigs='';lastStage='';lastPlots='';S.stage={w:48,d:24,apron:6,name:'',sample:true};
+async function switchLib(res){if(!res)return;lib=res.info||res;S.plots={};S.figs={};S.cur=null;lastFigs='';lastStage='';lastPlots='';S.stage=defStage();
   renderLib();await deskPoll();renderAll();if(res.copied)toast(`Copied ${res.copied} plot${res.copied>1?'s':''} into the shared folder`)}
 $('#libBox').addEventListener('click',async e=>{const id=e.target.id;
   try{if(id==='libChoose')await switchLib(await api.choose_folder());if(id==='libShow')api.reveal_folder();
@@ -712,7 +724,7 @@ $('#libBox').addEventListener('click',async e=>{const id=e.target.id;
   catch(err){toast('Couldn’t use that folder: '+(err&&err.message||err))}});
 async function bootDesk(){
   await new Promise(r=>window.pywebview?.api?r():window.addEventListener('pywebviewready',r,{once:true}));
-  api=window.pywebview.api;mode='desk';S.plots={};S.figs={};S.cur=null;S.stage={w:48,d:24,apron:6,name:'',sample:true};
+  api=window.pywebview.api;mode='desk';S.plots={};S.figs={};S.cur=null;S.stage=defStage();
   assets={upload:async f=>{const id=await api.add_photo(f.name,await toB64(f));return{id,contentType:/\.pdf$/i.test(id)?'application/pdf':(f.type||'image/*')}}};
   downloads={save:async({filename,data})=>{const path=await api.save_file(filename,await toB64(data));if(!path)throw{code:'declined'};return{status:'saved'}}};
   lib=await api.info();renderLib();await deskPoll();renderAll();
@@ -735,7 +747,7 @@ loadLocal();if(S.cur&&!S.plots[S.cur])S.cur=null;renderAll();updUndo();setStatus
   const to=setTimeout(()=>setStatus('Shared storage not reachable yet'),10000);
   [db,user,assets,downloads]=await Promise.all(['db','user','assets','downloads'].map(n=>window.claude.use(n).catch(()=>null)));
   if(!db){clearTimeout(to);setStatus('Saved on this device only');return}
-  mode='db';S.plots={};S.figs={};S.stage={w:48,d:24,apron:6,name:'',sample:true};
+  mode='db';S.plots={};S.figs={};S.stage=defStage();
   try{me=await user?.id()}catch(e){}
   try{const c=await user?.can('data.write');if(c===false)setRO(true)}catch(e){}
   let gotP=false;
@@ -750,7 +762,7 @@ loadLocal();if(S.cur&&!S.plots[S.cur])S.cur=null;renderAll();updUndo();setStatus
     if(S.tab!=='sel')renderSide();
   },e=>{clearTimeout(to);setStatus('Couldn’t load shared plots')});
   db.collection('figures').onSnapshot(s=>{const n={};for(const d of s.docs)n[d.id]=d.data();S.figs=n;renderFigs();draw()},()=>{});
-  db.doc('settings/stage').onSnapshot(d=>{if(d.exists){S.stage={...S.stage,...d.data()};fit();draw();renderStageTab()}},()=>{});
+  db.doc('settings/stage').onSnapshot(d=>{if(d.exists){{const v=d.data();S.stage=v.w?v:{...S.stage,...v}};fit();draw();renderStageTab()}},()=>{});
 })();
 }
 </script>
