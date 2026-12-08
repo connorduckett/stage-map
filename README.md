@@ -69,9 +69,9 @@ Custom figures go with the plot, along with any sizes you've marked as measured.
 
 ## Updates
 
-Open **Settings → App updates** to see your version and click **Check for updates**. The app also checks each time it opens (you can turn this off). When a new version is out, an **Update** button appears at the top.
+Click the gear button (or open **Settings → App updates**) to see your version and click **Check for updates**. The app also checks each time it opens (you can turn this off). When a new version is out, an **Update** button appears at the top.
 
-- **Desktop app:** the button opens the release page. Download the new zip, quit Stage Map and replace the old app. Your plots stay in their folder.
+- **Desktop app (1.6.0 and later):** click **Update now**. Stage Map downloads the new version, checks that it starts, then closes, swaps it in and opens again. Your plots stay in their folder. On a Mac, keep Stage Map in your Applications folder so it can replace itself. Older copies (1.5.0 and earlier) open the release page instead: replace those by hand once.
 - **Browser version:** back up your plots, download the new file and open it. If your plots don't show up, click **Open plot file** and pick the backup.
 
 ## For maintainers

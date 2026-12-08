@@ -665,7 +665,7 @@ document.addEventListener('change',e=>{if(e.target.classList?.contains('openFile
 
 
 /* ---------- app updates ---------- */
-const APP_VERSION='1.5.0',REPO='connorduckett/stage-map',RAW='https://raw.githubusercontent.com/'+REPO+'/main/',REPO_URL='https://github.com/'+REPO;
+const APP_VERSION='1.6.0',REPO='connorduckett/stage-map',RAW='https://raw.githubusercontent.com/'+REPO+'/main/',REPO_URL='https://github.com/'+REPO;
 const ONLINE=!!window.claude?.use;
 const UK='stageplot.updates';
 const newer=(a,b)=>{const x=String(a).split('.').map(n=>parseInt(n)||0),y=String(b).split('.').map(n=>parseInt(n)||0);for(let i=0;i<3;i++)if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);return false};
@@ -680,12 +680,25 @@ async function checkUpdates(manual){
     if(manual&&!newer(U.latest.version,APP_VERSION))toast('You have the latest version.')}
   catch(e){U.state='error';U.err=e&&e.message||'';if(manual)toast('Couldn’t check for updates. Are you online?')}
   renderUpd()}
-async function downloadUpdate(){const v=U.latest&&U.latest.version;if(!v)return;if(DESK&&api){api.open_url(REPO_URL+'/releases/latest');return}U.state='downloading';renderUpd();
+async function deskUpdate(){if(!api.update_start){api.open_url(REPO_URL+'/releases/latest');return}
+  U.state='installing';U.prog={state:'checking'};renderUpd();
+  try{await api.update_start();
+    for(;;){await new Promise(r=>setTimeout(r,400));const st=await api.update_status();U.prog=st;renderUpd();
+      if(st.state==='error'){U.state='done';U.updErr=st.error||'The update failed.';renderUpd();return}
+      if(st.state==='ready')break}
+    U.prog={state:'restarting'};renderUpd();clearTimeout(saveTimer);const p=plot();if(p&&S.cur)write('plots/'+S.cur,clone(p));
+    for(let i=0;i<50&&pending();i++)await new Promise(r=>setTimeout(r,100));
+    await api.update_apply()}
+  catch(e){U.state='done';U.updErr='The update failed: '+(e&&e.message||'unknown error');renderUpd()}}
+async function downloadUpdate(){const v=U.latest&&U.latest.version;if(!v)return;U.updErr='';if(DESK&&api)return deskUpdate();U.state='downloading';renderUpd();
   try{const r=await fetch(RAW+'index.html?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('GitHub answered '+r.status);const t=await r.text();
     if(!t.includes("APP_VERSION='"))throw new Error('The downloaded file doesn’t look like Stage Map');
     await saveFile('Stage-Map-'+v+'.html',new Blob([t],{type:'text/html'}));U.got=true}
   catch(e){toast('Download failed: '+(e&&e.message||'unknown error'))}
   U.state='done';renderUpd()}
+function updProg(){const p=U.prog||{},mb=n=>(n/1048576).toFixed(1);const t={checking:'Finding the new version…',verifying:'Checking the new version…',ready:'Installing…',restarting:'Restarting Stage Map…'}[p.state];
+  if(p.state==='downloading'){const pc=p.total?Math.round(p.got/p.total*100):0;return `<p class="hint" style="margin-bottom:4px">Downloading ${mb(p.got||0)}${p.total?' of '+mb(p.total):''} MB</p><div style="height:6px;border-radius:3px;background:var(--line);overflow:hidden"><div style="height:100%;width:${pc}%;background:var(--acc)"></div></div>`}
+  return t?`<p class="hint" style="margin-bottom:0">${t}</p>`:''}
 function renderUpd(){
   const has=!ONLINE&&U.latest&&newer(U.latest.version,APP_VERSION);$('#updBtn').hidden=!has;if(has)$('#updBtn').textContent='Update to '+U.latest.version;
   const el=$('#updBox');
@@ -697,13 +710,14 @@ function renderUpd(){
   if(has)h+=`<div class="upd"><b class="cond" style="font-size:18px">Version ${esc(U.latest.version)} is available</b>${U.latest.date?` <span class="hint">· ${esc(fmtDate(U.latest.date))}</span>`:''}
     ${U.latest.notes.length?`<ul>${U.latest.notes.map(n=>`<li>${esc(n)}</li>`).join('')}</ul>`:''}
     <ol class="hint" style="padding-left:18px;margin:6px 0">
-      ${DESK?`<li>Click Download update. The release page opens in your browser.</li><li>Download the ${navigator.platform.startsWith('Win')?'Windows':'Mac'} zip and unzip it.</li><li>Quit Stage Map and replace the old app with the new one${navigator.platform.startsWith('Win')?' folder':' (drag it into Applications)'}. Your plots stay in their folder.</li>`:`<li>Back up your plots first.</li><li>Download the new version and open it.</li><li>If your plots don’t appear in the new file, click <b>Open plot file</b> and pick your backup.</li>`}</ol>
-    <div class="row">${DESK?'':'<button class="btn" id="updBackup">Back up plots</button>'}<button class="btn k" id="updGet" ${U.state==='downloading'?'disabled':''}>${U.state==='downloading'?'Downloading…':'Download update'}</button></div>
+      ${DESK?`<li>Click Update now. Stage Map downloads the new version and checks it.</li><li>It then closes, swaps in the new version and opens again by itself. Your plots stay in their folder.</li>`:`<li>Back up your plots first.</li><li>Download the new version and open it.</li><li>If your plots don’t appear in the new file, click <b>Open plot file</b> and pick your backup.</li>`}</ol>
+    <div class="row">${DESK?'':'<button class="btn" id="updBackup">Back up plots</button>'}<button class="btn k" id="updGet" ${U.state==='downloading'||U.state==='installing'?'disabled':''}>${U.state==='downloading'?'Downloading…':U.state==='installing'?'Updating…':DESK?'Update now':'Download update'}</button></div>
+    ${U.state==='installing'?updProg():''}${U.updErr?`<p class="hint est" style="margin-bottom:0">${esc(U.updErr)} <a href="#" id="updPage">Open the download page</a></p>`:''}
     ${U.got?'<p class="hint ok" style="margin-bottom:0">Downloaded. Open the new file from your Downloads folder, then delete the old one.</p>':''}</div>`;
   h+=`<div class="row" style="margin-top:8px"><button class="btn" id="updCheck" ${U.state==='checking'?'disabled':''}>Check for updates</button></div>
     <label class="hint" style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="updAuto" ${U.auto?'checked':''}> Check automatically when the app opens</label>`;
   el.innerHTML=h}
-$('#updBox').addEventListener('click',e=>{const id=e.target.id;if(id==='updCheck')checkUpdates(true);if(id==='updGet')downloadUpdate();if(id==='updBackup')$('#backup').click()});
+$('#updBox').addEventListener('click',e=>{const id=e.target.id;if(id==='updCheck')checkUpdates(true);if(id==='updGet')downloadUpdate();if(id==='updBackup')$('#backup').click();if(id==='updPage'){e.preventDefault();api?api.open_url(REPO_URL+'/releases/latest'):window.open(REPO_URL+'/releases/latest','_blank','noopener')}});
 $('#updBox').addEventListener('change',e=>{if(e.target.id==='updAuto'){U.auto=e.target.checked;saveU()}});
 $('#setBtn').onclick=()=>{showTab('stage');const t=$('#tStage');if(t.getBoundingClientRect().top>innerHeight-60)t.scrollIntoView({behavior:'smooth',block:'start'});t.focus({preventScroll:true})};
 $('#updBtn').onclick=()=>{showTab('stage');setTimeout(()=>$('#updHead').scrollIntoView({behavior:'smooth',block:'start'}),30)};

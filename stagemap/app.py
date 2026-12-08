@@ -139,6 +139,27 @@ class Api:
             f.write(base64.b64decode(b64))
         return path
 
+    # ---- updates -------------------------------------------------------
+    def update_start(self):
+        return self._shell.updater.start()
+
+    def update_status(self):
+        return self._shell.updater.get()
+
+    def update_apply(self):
+        """Swap in the downloaded version: save the window, start the swap script, quit."""
+        self._shell._closing()
+        if not self._shell.updater.apply():
+            return False
+
+        def bye():
+            import time
+            time.sleep(0.4)
+            logging.shutdown()
+            os._exit(0)
+        threading.Thread(target=bye, daemon=True).start()
+        return True
+
     def open_url(self, url):
         """Only this project's GitHub pages (the update link)."""
         import webbrowser
@@ -158,6 +179,8 @@ class Shell:
             log.warning("library %s unavailable (%s); using local", folder, e)
             self.lib = Library(local_folder())
         self.win = None
+        from .updater import Updater
+        self.updater = Updater()
 
     def use_folder(self, folder):
         self.lib.open(folder)

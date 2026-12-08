@@ -1,10 +1,8 @@
 {
-  "version": "1.5.0",
+  "version": "1.6.0",
   "date": "2026-12-07",
   "notes": [
-    "Copy, cut and paste items (⌘C, ⌘X, ⌘V), also between plots",
-    "Hold Option and drag an item to drag off a copy",
-    "StageRight choral risers: the full 7-section arc and single sections, at real size",
-    "New template: Worship Center with the choir risers in front of the loft"
+    "Update now downloads and installs the new version and restarts Stage Map by itself",
+    "After this update, you won’t need to download zips by hand again"
   ]
 }
